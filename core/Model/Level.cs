@@ -31,6 +31,10 @@ public sealed class Level
 
     public Wall? FindWall(string wallId) => _walls.Find(w => w.Id == wallId);
 
+    public Wall GetWall(string wallId) => FindWall(wallId) ?? throw new KeyNotFoundException($"Wall '{wallId}' not found.");
+
+    public Opening? FindOpening(string openingId) => _openings.Find(o => o.Id == openingId);
+
     public IEnumerable<Wall> WallsAt(string nodeId) => _walls.Where(w => w.A == nodeId || w.B == nodeId);
 
     internal List<WallNode> NodeList => _nodes;

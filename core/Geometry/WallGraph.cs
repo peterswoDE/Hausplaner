@@ -6,6 +6,8 @@ namespace Hausplaner.Core.Geometry;
 /// Restores the wall graph invariants of docs/03-datenmodell.md after an edit:
 /// no two nodes at the same position, no zero-length or duplicate walls,
 /// walls meet only at nodes (T-junctions and crossings are split), no orphan nodes.
+/// Openings follow their wall: into the split piece that holds their centre, onto the surviving duplicate,
+/// and they are removed with their wall; offsets are clamped to the wall length.
 /// </summary>
 internal static class WallGraph
 {
@@ -23,7 +25,25 @@ internal static class WallGraph
             if (!changed) break;
         }
         level.NodeList.RemoveAll(n => !level.WallList.Exists(w => w.Touches(n.Id)));
+        CleanUpOpenings(level);
     }
+
+    private static void CleanUpOpenings(Level level)
+    {
+        var openings = level.OpeningList;
+        openings.RemoveAll(o => level.FindWall(o.WallId) is null);
+        for (var i = 0; i < openings.Count; i++)
+        {
+            var o = openings[i];
+            var length = Length(level, level.GetWall(o.WallId));
+            var half = o.Width / 2;
+            var offset = length < o.Width ? length / 2 : Math.Clamp(o.Offset, half, length - (o.Width - half));
+            if (offset != o.Offset) openings[i] = o with { Offset = offset };
+        }
+    }
+
+    internal static int Length(Level level, Wall w) =>
+        (int)Math.Round((level.GetNode(w.A).Position - level.GetNode(w.B).Position).Length);
 
     private static bool MergeCoincidentNodes(Level level)
     {
@@ -48,14 +68,36 @@ internal static class WallGraph
 
     private static bool RemoveDegenerateAndDuplicateWalls(Level level)
     {
-        var seen = new HashSet<(string, string)>();
+        var seen = new Dictionary<(string, string), Wall>();
         var removed = level.WallList.RemoveAll(w =>
         {
             if (w.A == w.B) return true;
             var key = string.CompareOrdinal(w.A, w.B) < 0 ? (w.A, w.B) : (w.B, w.A);
-            return !seen.Add(key);
+            if (seen.TryAdd(key, w)) return false;
+            MoveOpenings(level, w, seen[key]);
+            return true;
         });
         return removed > 0;
+    }
+
+    /// <summary>Re-attaches the openings of a removed duplicate wall to the wall that stays.</summary>
+    private static void MoveOpenings(Level level, Wall from, Wall to)
+    {
+        var reversed = from.A != to.A;
+        var length = Length(level, to);
+        var openings = level.OpeningList;
+        for (var k = 0; k < openings.Count; k++)
+        {
+            var o = openings[k];
+            if (o.WallId != from.Id) continue;
+            openings[k] = o with
+            {
+                WallId = to.Id,
+                Offset = reversed ? length - o.Offset : o.Offset,
+                Flip = reversed ? !o.Flip : o.Flip,
+                HingeAtB = reversed ? !o.HingeAtB : o.HingeAtB,
+            };
+        }
     }
 
     private static bool SplitWallsAtNodes(Level level)
@@ -73,7 +115,13 @@ internal static class WallGraph
                 if (splitAt is null) break;
 
                 walls[i] = w with { B = splitAt.Id };
-                walls.Add(w with { Id = level.NewId("w"), A = splitAt.Id });
+                var rest = w with { Id = level.NewId("w"), A = splitAt.Id };
+                walls.Add(rest);
+                var at = (int)Math.Round(PointD.Distance(a, splitAt.Position.ToPointD()));
+                var openings = level.OpeningList;
+                for (var k = 0; k < openings.Count; k++)
+                    if (openings[k].WallId == w.Id && openings[k].Offset > at)
+                        openings[k] = openings[k] with { WallId = rest.Id, Offset = openings[k].Offset - at };
                 changed = true;
             }
         }

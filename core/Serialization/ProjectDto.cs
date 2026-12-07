@@ -59,6 +59,7 @@ internal sealed class OpeningDto
     public int Height { get; set; }
     public int SillHeight { get; set; }
     public bool Flip { get; set; }
+    public bool HingeAtB { get; set; } // optional, added in M5 (missing = false)
 }
 
 internal sealed class PointDto

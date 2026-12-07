@@ -118,4 +118,27 @@ public class ProjectSerializerTests
             dir.Delete(recursive: true);
         }
     }
+
+    [Fact]
+    public void Openings_RoundTrip_WithHingeSide()
+    {
+        var plan = new Plan();
+        plan.Wall(0, 0, 6000, 0);
+        var id = plan.Door(plan.Level.Walls[0], 2000)!;
+        plan.Stack.Execute(new SetOpeningCommand(plan.Project, plan.Level.Id, id, flip: true, hingeAtB: true));
+
+        var loaded = ProjectSerializer.Deserialize(ProjectSerializer.Serialize(plan.Project));
+
+        Assert.Equal(plan.Level.Openings.Single(), loaded.Levels[0].Openings.Single());
+    }
+
+    [Fact]
+    public void OpeningOnUnknownWall_IsAFormatError()
+    {
+        var json = ProjectSerializer.Serialize(Project.CreateNew()).Replace("\"openings\": []",
+            "\"openings\": [ { \"id\": \"o1\", \"wallId\": \"w9\", \"kind\": \"door\", \"offset\": 500, \"width\": 885, \"height\": 2010 } ]");
+
+        var ex = Assert.Throws<ProjectFormatException>(() => ProjectSerializer.Deserialize(json));
+        Assert.Contains("unbekannte Wand", ex.Message);
+    }
 }

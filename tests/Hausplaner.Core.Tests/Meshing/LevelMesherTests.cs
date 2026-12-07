@@ -210,4 +210,82 @@ public class LevelMesherTests
         }
         return sum;
     }
+
+    private static double AreaFacing(MeshData mesh, Vec3 normal)
+    {
+        double sum = 0;
+        for (var i = 0; i < mesh.Indices.Length; i += 3)
+        {
+            if (Vec3.Dot(mesh.Normals[mesh.Indices[i]], normal) < 0.999f) continue;
+            var (a, b, c) = (mesh.Positions[mesh.Indices[i]], mesh.Positions[mesh.Indices[i + 1]], mesh.Positions[mesh.Indices[i + 2]]);
+            sum += Vec3.Cross(b - a, c - a).Length / 2;
+        }
+        return sum;
+    }
+
+    [Fact]
+    public void WallWithWindow_HasHoleRevealsFrameAndGlass()
+    {
+        var plan = new Plan();
+        plan.Wall(0, 0, 6000, 0, 240);
+        var id = plan.Window(plan.Level.Walls[0], 3000)!;
+
+        var meshes = Build(plan);
+
+        var wall = meshes.Single(m => m.MaterialKey == MaterialKeys.Wall);
+        AssertWellFormed(wall);
+        var (w, h, t) = (1.01, 1.26, 0.24);
+        Assert.Equal(6 * 2.5 - w * h, AreaFacing(wall, new Vec3(0, 0, 1)), 3);
+        Assert.Equal(6 * 2.5 - w * h, AreaFacing(wall, new Vec3(0, 0, -1)), 3);
+        Assert.Equal(t * 2.5 + t * h, AreaFacing(wall, new Vec3(1, 0, 0)), 3);  // end + jamb
+        Assert.Equal(w * t, AreaFacing(wall, new Vec3(0, 1, 0)), 3);            // sill
+        Assert.Equal(w * t, AreaFacing(wall, new Vec3(0, -1, 0)), 3);           // lintel
+        var hole = wall.Positions.Where(p => p.X > 2.4f && p.X < 3.6f).ToList();
+        Assert.Contains(hole, p => Math.Abs(p.Y - 0.9f) < 1e-4);
+        Assert.Contains(hole, p => Math.Abs(p.Y - 2.16f) < 1e-4);
+
+        var frame = meshes.Single(m => m.MaterialKey == MaterialKeys.Frame);
+        var glass = meshes.Single(m => m.MaterialKey == MaterialKeys.Glass);
+        AssertWellFormed(frame);
+        AssertWellFormed(glass);
+        Assert.Equal($"{plan.Level.Name}_Fenster_{id}_Rahmen", frame.Name);
+        Assert.All(frame.Positions, p => Assert.InRange(p.X, 2.494f, 3.506f));
+    }
+
+    [Fact]
+    public void WallWithDoor_HasThresholdNoLintelAboveWall_AndLeafOnSwingSide()
+    {
+        var plan = new Plan();
+        plan.Wall(0, 0, 6000, 0, 240);
+        var id = plan.Door(plan.Level.Walls[0], 2000)!;
+
+        var meshes = Build(plan);
+
+        var wall = meshes.Single(m => m.MaterialKey == MaterialKeys.Wall);
+        AssertWellFormed(wall);
+        Assert.Equal(0.885 * 0.24, AreaFacing(wall, new Vec3(0, 1, 0)), 3);  // threshold at floor level
+        Assert.Equal(6 * 2.5 - 0.885 * 2.01, AreaFacing(wall, new Vec3(0, 0, 1)), 3);
+        var leaf = meshes.Single(m => m.MaterialKey == MaterialKeys.DoorLeaf);
+        AssertWellFormed(leaf);
+        Assert.All(leaf.Positions, p => Assert.True(p.Z < 0)); // left of A→B (plan +Y) is 3D −Z
+
+        plan.Stack.Execute(new SetOpeningCommand(plan.Project, plan.Level.Id, id, flip: true));
+        leaf = Build(plan).Single(m => m.MaterialKey == MaterialKeys.DoorLeaf);
+        Assert.All(leaf.Positions, p => Assert.True(p.Z > 0));
+    }
+
+    [Fact]
+    public void Passage_HasNoFrame_AndDoorInCornerRoom_IsWellFormed()
+    {
+        var plan = new Plan();
+        plan.Rect(0, 0, 4000, 3000, 240);
+        var bottom = plan.WallBetween(0, 0, 4000, 0);
+        var id = plan.Door(bottom, 0)!; // clamped next to the corner
+        plan.Stack.Execute(new SetOpeningCommand(plan.Project, plan.Level.Id, id, kind: Hausplaner.Core.Model.OpeningKind.Passage));
+
+        var meshes = Build(plan);
+
+        Assert.DoesNotContain(meshes, m => m.MaterialKey is MaterialKeys.Frame or MaterialKeys.DoorLeaf);
+        Assert.All(meshes, AssertWellFormed);
+    }
 }

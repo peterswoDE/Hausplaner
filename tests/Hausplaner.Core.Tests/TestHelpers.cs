@@ -90,3 +90,28 @@ internal static class PlanZones
         Hausplaner.Core.Geometry.FloorLayout.ComputeAll(
             Hausplaner.Core.Geometry.RoomDetection.Detect(plan.Level), plan.Level, plan.Project.Settings);
 }
+
+internal static class PlanOpenings
+{
+    /// <summary>The wall between two points (either direction).</summary>
+    public static Wall WallBetween(this Plan plan, int x1, int y1, int x2, int y2)
+    {
+        var a = plan.Node(x1, y1).Id;
+        var b = plan.Node(x2, y2).Id;
+        return plan.Level.Walls.Single(w => (w.A == a && w.B == b) || (w.A == b && w.B == a));
+    }
+
+    public static string? Door(this Plan plan, Wall wall, int offset, int width = Opening.DefaultDoorWidth)
+    {
+        var cmd = new Hausplaner.Core.Commands.AddOpeningCommand(plan.Project, plan.Level.Id, wall.Id, OpeningKind.Door,
+            offset, width, Opening.DefaultDoorHeight, 0);
+        return plan.Stack.Execute(cmd) ? cmd.OpeningId : null;
+    }
+
+    public static string? Window(this Plan plan, Wall wall, int offset, int width = Opening.DefaultWindowWidth)
+    {
+        var cmd = new Hausplaner.Core.Commands.AddOpeningCommand(plan.Project, plan.Level.Id, wall.Id, OpeningKind.Window,
+            offset, width, Opening.DefaultWindowHeight, Opening.DefaultWindowSill);
+        return plan.Stack.Execute(cmd) ? cmd.OpeningId : null;
+    }
+}

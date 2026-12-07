@@ -5,7 +5,7 @@ namespace Hausplaner.Core.Meshing;
 
 /// <summary>
 /// Builds the 3D meshes of one level (docs/02-architektur.md → 3D aktualisieren): one mesh per wall (sides),
-/// the wall joints, the dark wall cut on top, and per room its floor regions at their heights (floor zones and steps,
+/// the wall joints, the dark wall cut on top, cut-outs with reveals and simple frames for openings, and per room its floor regions at their heights (floor zones and steps,
 /// docs/03-datenmodell.md → Bodenzonen) with the risers between them; no floor under walls.
 /// Zones with their own material get a separate mesh. Heights are relative to the level's elevation.
 /// </summary>
@@ -25,7 +25,22 @@ public static class LevelMesher
         {
             if (!footprint.Walls.TryGetValue(wall.Id, out var polygon)) continue;
             var mesh = new MeshBuilder($"{level.Name}_Wand_{wall.Id}", MaterialKeys.Wall);
-            mesh.Prism(polygon, baseMm, baseMm + (wall.Height ?? level.WallHeight), cut);
+            var topMm = baseMm + (wall.Height ?? level.WallHeight);
+            var openings = level.Openings.Where(o => o.WallId == wall.Id).ToList();
+            if (openings.Count == 0)
+            {
+                mesh.Prism(polygon, baseMm, topMm, cut);
+            }
+            else
+            {
+                var a = level.GetNode(wall.A).Position.ToPointD();
+                var dir = (level.GetNode(wall.B).Position.ToPointD() - a).Normalized();
+                var holes = openings.Select(o => (
+                    U0: o.Offset - o.Width / 2.0, U1: o.Offset + o.Width / 2.0,
+                    V0: baseMm + o.SillHeight, V1: Math.Min(baseMm + o.Top, topMm))).ToList();
+                mesh.WallWithHoles(polygon, baseMm, topMm, cut, a, dir, wall.Thickness, holes);
+                foreach (var o in openings) result.AddRange(OpeningMesher.Build(level, o, baseMm, topMm));
+            }
             result.Add(mesh.Build());
         }
 

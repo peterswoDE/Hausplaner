@@ -33,4 +33,8 @@ public static class MaterialKeys
     public const string WallCut = "wall_cut";
     public const string Floor = "floor";
     public const string Ground = "ground";
+    /// <summary>Window frames and door frames.</summary>
+    public const string Frame = "frame";
+    public const string Glass = "glass";
+    public const string DoorLeaf = "door";
 }

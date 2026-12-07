@@ -106,7 +106,7 @@ public static class ProjectSerializer
             Openings = level.Openings.Select(o => new OpeningDto
             {
                 Id = o.Id, WallId = o.WallId, Kind = o.Kind, Offset = o.Offset, Width = o.Width, Height = o.Height,
-                SillHeight = o.SillHeight, Flip = o.Flip,
+                SillHeight = o.SillHeight, Flip = o.Flip, HingeAtB = o.HingeAtB,
             }).ToList(),
             FloorZones = level.FloorZones.Select(z => new FloorZoneDto
             {
@@ -153,7 +153,11 @@ public static class ProjectSerializer
             foreach (var o in l.Openings)
             {
                 Unique(ids, o.Id, "Öffnung");
-                level.OpeningList.Add(new Opening(o.Id, o.WallId, o.Kind, o.Offset, o.Width, o.Height, o.SillHeight, o.Flip));
+                if (level.FindWall(o.WallId) is null)
+                    throw new ProjectFormatException($"Öffnung '{o.Id}' verweist auf eine unbekannte Wand.");
+                if (o.Width <= 0 || o.Height <= 0 || o.SillHeight < 0)
+                    throw new ProjectFormatException($"Öffnung '{o.Id}' hat ungültige Maße.");
+                level.OpeningList.Add(new Opening(o.Id, o.WallId, o.Kind, o.Offset, o.Width, o.Height, o.SillHeight, o.Flip, o.HingeAtB));
             }
             foreach (var z in l.FloorZones)
             {
