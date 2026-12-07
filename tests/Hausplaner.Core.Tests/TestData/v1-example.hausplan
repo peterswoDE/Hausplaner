@@ -1,0 +1,23 @@
+{
+  "formatVersion": 1,
+  "name": "Mein Haus",
+  "settings": { "maxRiser": 180, "tread": 280, "gridSize": 100 },
+  "levels": [
+    {
+      "id": "l_eg", "name": "EG", "elevation": 0, "wallHeight": 2500, "slabThickness": 200,
+      "nodes": [ { "id": "n1", "x": 0, "y": 0 }, { "id": "n2", "x": 8000, "y": 0 }, { "id": "n3", "x": 8000, "y": 5000 }, { "id": "n4", "x": 0, "y": 5000 } ],
+      "walls": [
+        { "id": "w1", "a": "n1", "b": "n2", "thickness": 240 },
+        { "id": "w2", "a": "n2", "b": "n3", "thickness": 240 },
+        { "id": "w3", "a": "n3", "b": "n4", "thickness": 240 },
+        { "id": "w4", "a": "n4", "b": "n1", "thickness": 240, "height": 2700 }
+      ],
+      "openings": [ { "id": "o1", "wallId": "w1", "kind": "door", "offset": 2000, "width": 885, "height": 2010, "sillHeight": 0, "flip": false } ],
+      "floorZones": [
+        { "id": "z1", "polygon": [ {"x":5000,"y":3000}, {"x":8000,"y":3000}, {"x":8000,"y":5000}, {"x":5000,"y":5000} ],
+          "heightOffset": 170, "edgeStyle": "steps" }
+      ],
+      "roomInfos": [ { "id": "r1", "anchorX": 4000, "anchorY": 2500, "name": "Wohnzimmer", "floorMaterial": "oak" } ]
+    }
+  ]
+}

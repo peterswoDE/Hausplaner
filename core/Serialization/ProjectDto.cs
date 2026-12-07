@@ -1,0 +1,87 @@
+using Hausplaner.Core.Model;
+
+namespace Hausplaner.Core.Serialization;
+
+// File format DTOs (docs/03-datenmodell.md → Dateiformat). Property names map to camelCase JSON.
+
+internal sealed class ProjectDto
+{
+    public int FormatVersion { get; set; }
+    public string Name { get; set; } = "";
+    public SettingsDto? Settings { get; set; }
+    public List<LevelDto> Levels { get; set; } = new();
+}
+
+internal sealed class SettingsDto
+{
+    public int MaxRiser { get; set; } = 180;
+    public int Tread { get; set; } = 280;
+    public int GridSize { get; set; } = 100;
+}
+
+internal sealed class LevelDto
+{
+    public string Id { get; set; } = "";
+    public string Name { get; set; } = "";
+    public int Elevation { get; set; }
+    public int WallHeight { get; set; } = 2500;
+    public int SlabThickness { get; set; } = 200;
+    public List<NodeDto> Nodes { get; set; } = new();
+    public List<WallDto> Walls { get; set; } = new();
+    public List<OpeningDto> Openings { get; set; } = new();
+    public List<FloorZoneDto> FloorZones { get; set; } = new();
+    public List<RoomInfoDto> RoomInfos { get; set; } = new();
+}
+
+internal sealed class NodeDto
+{
+    public string Id { get; set; } = "";
+    public int X { get; set; }
+    public int Y { get; set; }
+}
+
+internal sealed class WallDto
+{
+    public string Id { get; set; } = "";
+    public string A { get; set; } = "";
+    public string B { get; set; } = "";
+    public int Thickness { get; set; }
+    public int? Height { get; set; }
+}
+
+internal sealed class OpeningDto
+{
+    public string Id { get; set; } = "";
+    public string WallId { get; set; } = "";
+    public OpeningKind Kind { get; set; }
+    public int Offset { get; set; }
+    public int Width { get; set; }
+    public int Height { get; set; }
+    public int SillHeight { get; set; }
+    public bool Flip { get; set; }
+}
+
+internal sealed class PointDto
+{
+    public int X { get; set; }
+    public int Y { get; set; }
+}
+
+internal sealed class FloorZoneDto
+{
+    public string Id { get; set; } = "";
+    public List<PointDto> Polygon { get; set; } = new();
+    public int HeightOffset { get; set; }
+    public string? Material { get; set; }
+    public EdgeStyle EdgeStyle { get; set; } = EdgeStyle.Steps;
+}
+
+internal sealed class RoomInfoDto
+{
+    public string Id { get; set; } = "";
+    public int AnchorX { get; set; }
+    public int AnchorY { get; set; }
+    public string Name { get; set; } = "";
+    public string? FloorMaterial { get; set; }
+    public int? CeilingHeight { get; set; }
+}

@@ -9,13 +9,38 @@ public sealed class AddWallCommand(Project project, string levelId, Point2 start
 {
     public override string Description => "Wand zeichnen";
 
+    protected override bool Apply(Level level) => AddWalls(level, [(start, end)], thickness);
+
+    internal static bool AddWalls(Level level, IEnumerable<(Point2 Start, Point2 End)> segments, int thickness)
+    {
+        if (thickness <= 0) return false;
+        var added = false;
+        foreach (var (start, end) in segments)
+        {
+            if (start == end) continue;
+            var a = NodeAt(level, start);
+            var b = NodeAt(level, end);
+            level.WallList.Add(new Wall(level.NewId("w"), a, b, thickness));
+            added = true;
+        }
+        return added;
+    }
+}
+
+/// <summary>Room tool: a rectangle of four walls between two opposite corners; joins existing walls like single walls.</summary>
+public sealed class AddRectangleCommand(Project project, string levelId, Point2 corner1, Point2 corner2, int thickness)
+    : LevelEditCommand(project, levelId)
+{
+    public override string Description => "Raum zeichnen";
+
     protected override bool Apply(Level level)
     {
-        if (start == end || thickness <= 0) return false;
-        var a = NodeAt(level, start);
-        var b = NodeAt(level, end);
-        level.WallList.Add(new Wall(level.NewId("w"), a, b, thickness));
-        return true;
+        if (corner1.X == corner2.X || corner1.Y == corner2.Y) return false;
+        var a = corner1;
+        var b = new Point2(corner2.X, corner1.Y);
+        var c = corner2;
+        var d = new Point2(corner1.X, corner2.Y);
+        return AddWallCommand.AddWalls(level, [(a, b), (b, c), (c, d), (d, a)], thickness);
     }
 }
 

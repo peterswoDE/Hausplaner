@@ -59,7 +59,7 @@ public abstract class LevelEditCommand : ICommand
     /// <summary>Applies the raw edit. Return false to abort without changes.</summary>
     protected abstract bool Apply(Level level);
 
-    protected static string NodeAt(Level level, Point2 p)
+    internal static string NodeAt(Level level, Point2 p)
     {
         var existing = level.NodeList.Find(n => n.Position == p);
         if (existing is not null) return existing.Id;

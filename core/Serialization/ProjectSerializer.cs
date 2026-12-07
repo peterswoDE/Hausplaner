@@ -1,0 +1,186 @@
+using System.Text.Encodings.Web;
+using System.Text.Json;
+using System.Text.Json.Nodes;
+using System.Text.Json.Serialization;
+using Hausplaner.Core.Geometry;
+using Hausplaner.Core.Model;
+
+namespace Hausplaner.Core.Serialization;
+
+/// <summary>The file could not be read as a Hausplaner project. The message is German and meant for the UI.</summary>
+public sealed class ProjectFormatException(string message, Exception? inner = null) : Exception(message, inner);
+
+/// <summary>
+/// Reads and writes <c>.hausplan</c> files: UTF-8 JSON, indented, versioned by <c>formatVersion</c>.
+/// Older versions are migrated step by step (vN → vN+1) before they are read.
+/// </summary>
+public static class ProjectSerializer
+{
+    public const string FileExtension = ".hausplan";
+
+    /// <summary>Migrations from version N (key) to N+1, operating on the raw JSON.</summary>
+    private static readonly Dictionary<int, Action<JsonObject>> Migrations = new();
+
+    private static readonly JsonSerializerOptions Options = new()
+    {
+        WriteIndented = true,
+        PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
+        DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull,
+        Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping, // keep umlauts readable in Git diffs
+        Converters = { new JsonStringEnumConverter(JsonNamingPolicy.CamelCase) },
+    };
+
+    public static string Serialize(Project project) => JsonSerializer.Serialize(ToDto(project), Options);
+
+    public static Project Deserialize(string json)
+    {
+        JsonObject root;
+        try
+        {
+            root = JsonNode.Parse(json) as JsonObject ?? throw new ProjectFormatException("Die Datei enthält kein Hausplaner-Projekt.");
+        }
+        catch (JsonException e)
+        {
+            throw new ProjectFormatException("Die Datei ist kein gültiges JSON.", e);
+        }
+
+        var version = root["formatVersion"]?.GetValue<int>()
+            ?? throw new ProjectFormatException("Die Datei enthält keine Formatversion.");
+        if (version > Project.CurrentFormatVersion)
+            throw new ProjectFormatException(
+                $"Die Datei stammt aus einer neueren Hausplaner-Version (Format {version}, unterstützt bis {Project.CurrentFormatVersion}).");
+        if (version < 1) throw new ProjectFormatException($"Unbekannte Formatversion {version}.");
+
+        for (; version < Project.CurrentFormatVersion; version++)
+        {
+            Migrations[version](root);
+            root["formatVersion"] = version + 1;
+        }
+
+        ProjectDto dto;
+        try
+        {
+            dto = root.Deserialize<ProjectDto>(Options) ?? throw new ProjectFormatException("Die Datei ist leer.");
+        }
+        catch (Exception e) when (e is JsonException or InvalidOperationException or FormatException)
+        {
+            throw new ProjectFormatException("Die Datei hat ein ungültiges Format.", e);
+        }
+        return FromDto(dto);
+    }
+
+    /// <summary>Writes atomically (temp file + move), so a crash never leaves a half-written project.</summary>
+    public static void SaveToFile(Project project, string path)
+    {
+        var temp = path + ".tmp";
+        File.WriteAllText(temp, Serialize(project), new System.Text.UTF8Encoding(false));
+        File.Move(temp, path, overwrite: true);
+    }
+
+    public static Project LoadFromFile(string path) => Deserialize(File.ReadAllText(path));
+
+    private static ProjectDto ToDto(Project project) => new()
+    {
+        FormatVersion = Project.CurrentFormatVersion,
+        Name = project.Name,
+        Settings = new SettingsDto
+        {
+            MaxRiser = project.Settings.MaxRiser, Tread = project.Settings.Tread, GridSize = project.Settings.GridSize,
+        },
+        Levels = project.Levels.Select(ToDto).ToList(),
+    };
+
+    private static LevelDto ToDto(Level level)
+    {
+        // Orphaned room infos (anchor in no room) are dropped when saving.
+        var rooms = RoomDetection.Detect(level);
+        return new LevelDto
+        {
+            Id = level.Id,
+            Name = level.Name,
+            Elevation = level.Elevation,
+            WallHeight = level.WallHeight,
+            SlabThickness = level.SlabThickness,
+            Nodes = level.Nodes.Select(n => new NodeDto { Id = n.Id, X = n.X, Y = n.Y }).ToList(),
+            Walls = level.Walls.Select(w => new WallDto { Id = w.Id, A = w.A, B = w.B, Thickness = w.Thickness, Height = w.Height }).ToList(),
+            Openings = level.Openings.Select(o => new OpeningDto
+            {
+                Id = o.Id, WallId = o.WallId, Kind = o.Kind, Offset = o.Offset, Width = o.Width, Height = o.Height,
+                SillHeight = o.SillHeight, Flip = o.Flip,
+            }).ToList(),
+            FloorZones = level.FloorZones.Select(z => new FloorZoneDto
+            {
+                Id = z.Id, Polygon = z.Polygon.Select(p => new PointDto { X = p.X, Y = p.Y }).ToList(),
+                HeightOffset = z.HeightOffset, Material = z.Material, EdgeStyle = z.EdgeStyle,
+            }).ToList(),
+            RoomInfos = level.RoomInfos
+                .Where(i => rooms.Any(r => ReferenceEquals(r.Info, i)))
+                .Select(i => new RoomInfoDto
+                {
+                    Id = i.Id, AnchorX = i.AnchorX, AnchorY = i.AnchorY, Name = i.Name,
+                    FloorMaterial = i.FloorMaterial, CeilingHeight = i.CeilingHeight,
+                }).ToList(),
+        };
+    }
+
+    private static Project FromDto(ProjectDto dto)
+    {
+        var project = new Project { Name = dto.Name };
+        if (dto.Settings is { } s) project.Settings = new ProjectSettings(s.MaxRiser, s.Tread, s.GridSize);
+        if (dto.Levels.Count == 0) throw new ProjectFormatException("Das Projekt enthält kein Geschoss.");
+        foreach (var l in dto.Levels)
+        {
+            RequireId(l.Id, "Geschoss");
+            if (project.Levels.Any(x => x.Id == l.Id)) throw new ProjectFormatException($"Geschoss-ID '{l.Id}' ist doppelt.");
+            var level = new Level(l.Id)
+            {
+                Name = l.Name, Elevation = l.Elevation, WallHeight = l.WallHeight, SlabThickness = l.SlabThickness,
+            };
+            var ids = new HashSet<string>();
+            foreach (var n in l.Nodes)
+            {
+                Unique(ids, n.Id, "Knoten");
+                level.NodeList.Add(new WallNode(n.Id, n.X, n.Y));
+            }
+            foreach (var w in l.Walls)
+            {
+                Unique(ids, w.Id, "Wand");
+                if (level.FindNode(w.A) is null || level.FindNode(w.B) is null)
+                    throw new ProjectFormatException($"Wand '{w.Id}' verweist auf einen unbekannten Knoten.");
+                if (w.Thickness <= 0) throw new ProjectFormatException($"Wand '{w.Id}' hat keine gültige Dicke.");
+                level.WallList.Add(new Wall(w.Id, w.A, w.B, w.Thickness, w.Height));
+            }
+            foreach (var o in l.Openings)
+            {
+                Unique(ids, o.Id, "Öffnung");
+                level.OpeningList.Add(new Opening(o.Id, o.WallId, o.Kind, o.Offset, o.Width, o.Height, o.SillHeight, o.Flip));
+            }
+            foreach (var z in l.FloorZones)
+            {
+                Unique(ids, z.Id, "Bodenzone");
+                level.FloorZoneList.Add(new FloorZone(z.Id, z.Polygon.Select(p => new Point2(p.X, p.Y)).ToArray(),
+                    z.HeightOffset, z.Material, z.EdgeStyle));
+            }
+            foreach (var r in l.RoomInfos)
+            {
+                Unique(ids, r.Id, "Raum");
+                level.RoomInfoList.Add(new RoomInfo(r.Id, r.AnchorX, r.AnchorY, r.Name, r.FloorMaterial, r.CeilingHeight));
+            }
+            // Repairs hand-edited files; a file written by Hausplaner is already normalized.
+            WallGraph.Normalize(level);
+            project.AddLevel(level);
+        }
+        return project;
+    }
+
+    private static void RequireId(string? id, string what)
+    {
+        if (string.IsNullOrWhiteSpace(id)) throw new ProjectFormatException($"{what} ohne ID gefunden.");
+    }
+
+    private static void Unique(HashSet<string> ids, string? id, string what)
+    {
+        RequireId(id, what);
+        if (!ids.Add(id!)) throw new ProjectFormatException($"ID '{id}' ist doppelt vergeben ({what}).");
+    }
+}

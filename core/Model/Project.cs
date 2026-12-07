@@ -9,6 +9,7 @@ public sealed class Project
 
     public int FormatVersion { get; internal set; } = CurrentFormatVersion;
     public string Name { get; internal set; } = "Neues Haus";
+    public ProjectSettings Settings { get; internal set; } = new();
     public IReadOnlyList<Level> Levels => _levels;
 
     /// <summary>Creates an empty project with a single ground floor ("EG").</summary>

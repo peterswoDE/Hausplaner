@@ -61,3 +61,15 @@ internal static class PlanExtensions
         return (a.X == x1 && a.Y == y1 && b.X == x2 && b.Y == y2) || (a.X == x2 && a.Y == y2 && b.X == x1 && b.Y == y1);
     }
 }
+
+internal static class PlanShapes
+{
+    /// <summary>Closed rectangle of four walls.</summary>
+    public static void Rect(this Plan plan, int x1, int y1, int x2, int y2, int thickness = 240)
+    {
+        plan.Wall(x1, y1, x2, y1, thickness);
+        plan.Wall(x2, y1, x2, y2, thickness);
+        plan.Wall(x2, y2, x1, y2, thickness);
+        plan.Wall(x1, y2, x1, y1, thickness);
+    }
+}
