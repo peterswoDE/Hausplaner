@@ -1,5 +1,6 @@
 using Godot;
 using Hausplaner.Core.Geometry;
+using Hausplaner.Core.Model;
 
 namespace Hausplaner.App.Editor2D;
 
@@ -185,6 +186,7 @@ public partial class FloorPlanView : Control
         DrawRooms();
         DrawSteps();
         DrawWalls();
+        foreach (var opening in Context.Level.Openings) DrawOpening(OpeningPlacement.Frame(Context.Level, opening), opening, WallFill);
         DrawZoneLabels();
         DrawRoomLabels();
         DrawWarnings();
@@ -316,6 +318,44 @@ public partial class FloorPlanView : Control
     {
         foreach (var polygon in Context.Outlines.Walls.Values) FillPolygon(polygon, WallFill);
         foreach (var hub in Context.Outlines.Hubs.Values) FillPolygon(hub, WallFill);
+    }
+
+    /// <summary>
+    /// Plan symbol of an opening (docs/04-bedienkonzept.md): the gap in the wall with jamb lines; windows with glass
+    /// lines, doors with leaf and swing arc (hinge at <see cref="Opening.HingeAtB"/>, swing side <see cref="Opening.Flip"/>).
+    /// </summary>
+    public void DrawOpening(OpeningFrame f, Opening o, Color line, Color? gap = null)
+    {
+        var (h, t) = (f.HalfWidth, f.Thickness / 2);
+        FillPolygon([f.At(-h, -t), f.At(h, -t), f.At(h, t), f.At(-h, t)], gap ?? Background);
+        var width = 1.5f;
+        DrawLine(ToScreen(f.At(-h, -t)), ToScreen(f.At(-h, t)), line, width, true);
+        DrawLine(ToScreen(f.At(h, -t)), ToScreen(f.At(h, t)), line, width, true);
+        switch (o.Kind)
+        {
+            case OpeningKind.Window:
+                DrawLine(ToScreen(f.At(-h, -t)), ToScreen(f.At(h, -t)), line, 1, true);
+                DrawLine(ToScreen(f.At(-h, t)), ToScreen(f.At(h, t)), line, 1, true);
+                DrawLine(ToScreen(f.At(-h, 0)), ToScreen(f.At(h, 0)), line, 1, true);
+                break;
+            case OpeningKind.Door:
+            {
+                var side = o.Flip ? -1 : 1;
+                var hu = o.HingeAtB ? h : -h;
+                var hinge = ToScreen(f.At(hu, side * t));
+                var tip = ToScreen(f.At(hu, side * (t + 2 * h)));
+                var other = ToScreen(f.At(-hu, side * t));
+                DrawLine(hinge, tip, line, 2, true);
+                var a0 = (tip - hinge).Angle();
+                var a1 = (other - hinge).Angle();
+                var delta = Mathf.Wrap(a1 - a0, -Mathf.Pi, Mathf.Pi);
+                DrawArc(hinge, hinge.DistanceTo(tip), a0, a0 + delta, 24, line with { A = 0.7f }, 1, true);
+                break;
+            }
+            default:
+                DrawDashedLine(ToScreen(f.At(-h, 0)), ToScreen(f.At(h, 0)), line with { A = 0.6f }, 1, 5);
+                break;
+        }
     }
 
     public void FillPolygon(IReadOnlyList<PointD> polygon, Color color)

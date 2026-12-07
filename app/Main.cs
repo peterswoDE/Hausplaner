@@ -64,6 +64,8 @@ public partial class Main : Control
         _tools[ToolKind.Wall] = new WallTool(_view, _context);
         _tools[ToolKind.Room] = new RoomTool(_view, _context);
         _tools[ToolKind.Zone] = new ZoneTool(_view, _context);
+        _tools[ToolKind.Door] = new OpeningTool(_view, _context, OpeningKind.Door);
+        _tools[ToolKind.Window] = new OpeningTool(_view, _context, OpeningKind.Window);
 
         _toolbar.ToolRequested += SetTool;
         _toolbar.UndoRequested += () => _context.Stack.Undo();
@@ -199,12 +201,18 @@ public partial class Main : Control
             case Key.P when !key.CtrlPressed && !key.Echo:
                 SetTool(ToolKind.Zone);
                 break;
+            case Key.D when !key.CtrlPressed && !key.Echo:
+                SetTool(ToolKind.Door);
+                break;
+            case Key.F when !key.CtrlPressed && !key.Echo && !Is3D:
+                SetTool(ToolKind.Window);
+                break;
             case Key.Escape when !key.Echo:
                 if (!_tools[_activeTool].Cancel()) SetTool(ToolKind.Select);
                 _view.QueueRedraw();
                 UpdateStatus();
                 break;
-            case Key.Delete or Key.Backspace when _activeTool is ToolKind.Select or ToolKind.Zone && !key.Echo:
+            case Key.Delete or Key.Backspace when _activeTool is not (ToolKind.Wall or ToolKind.Room) && !key.Echo:
                 _context.DeleteSelection();
                 break;
             default:

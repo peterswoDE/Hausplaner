@@ -21,6 +21,13 @@ public partial class PropertiesPanel : PanelContainer
     private VBoxContainer _zoneBox = null!;
     private SpinBox _zoneHeight = null!;
     private OptionButton _zoneEdge = null!;
+    private VBoxContainer _openingBox = null!;
+    private OptionButton _openingKind = null!;
+    private SpinBox _openingWidth = null!;
+    private SpinBox _openingHeight = null!;
+    private Label _openingSillLabel = null!;
+    private SpinBox _openingSill = null!;
+    private HBoxContainer _doorButtons = null!;
     private bool _updating;
 
     public void Init(EditorContext context)
@@ -66,6 +73,29 @@ public partial class PropertiesPanel : PanelContainer
         _zoneEdge.ItemSelected += OnZoneEdgeSelected;
         _zoneBox.AddChild(_zoneEdge);
 
+        _openingBox = new VBoxContainer();
+        box.AddChild(_openingBox);
+        _openingKind = new OptionButton();
+        _openingKind.AddItem("Tür", (int)OpeningKind.Door);
+        _openingKind.AddItem("Durchgang (ohne Tür)", (int)OpeningKind.Passage);
+        _openingKind.ItemSelected += i => SetOpening(kind: (OpeningKind)_openingKind.GetItemId((int)i));
+        _openingBox.AddChild(_openingKind);
+        _openingWidth = OpeningSpin("Breite", 300, 6000, v => SetOpening(width: v));
+        _openingHeight = OpeningSpin("Höhe", 200, 4000, v => SetOpening(height: v));
+        _openingSillLabel = new Label { Text = "Brüstungshöhe" };
+        _openingBox.AddChild(_openingSillLabel);
+        _openingSill = new SpinBox { MinValue = 0, MaxValue = 3000, Step = 10, Suffix = "mm" };
+        _openingSill.ValueChanged += v => { if (!_updating) SetOpening(sill: (int)Math.Round(v)); };
+        _openingBox.AddChild(_openingSill);
+        _doorButtons = new HBoxContainer();
+        _openingBox.AddChild(_doorButtons);
+        var swing = new Button { Text = "Aufschlag", TooltipText = "Tür zur anderen Wandseite öffnen", FocusMode = FocusModeEnum.None, SizeFlagsHorizontal = SizeFlags.ExpandFill };
+        swing.Pressed += () => { if (_context.SelectedOpening is { } o) SetOpening(flip: !o.Flip); };
+        var hinge = new Button { Text = "Anschlag", TooltipText = "Band (Scharnier) auf die andere Seite", FocusMode = FocusModeEnum.None, SizeFlagsHorizontal = SizeFlags.ExpandFill };
+        hinge.Pressed += () => { if (_context.SelectedOpening is { } o) SetOpening(hingeAtB: !o.HingeAtB); };
+        _doorButtons.AddChild(swing);
+        _doorButtons.AddChild(hinge);
+
         _info = new Label { AutowrapMode = TextServer.AutowrapMode.WordSmart };
         box.AddChild(_info);
 
@@ -104,6 +134,7 @@ public partial class PropertiesPanel : PanelContainer
         var level = _context.Level;
         _roomBox.Visible = false;
         _zoneBox.Visible = false;
+        _openingBox.Visible = false;
         _thicknessBox.Visible = true;
         _thicknessLabel.Text = "Wanddicke für neue Wände";
         _thickness.Value = _context.WallThickness;
@@ -121,6 +152,25 @@ public partial class PropertiesPanel : PanelContainer
         {
             _title.Text = "Knoten";
             _info.Text = $"X: {Format.Metres(node.X)}\nY: {Format.Metres(node.Y)}\nWände: {level.WallsAt(nodeId).Count()}";
+        }
+        else if (_context.SelectedOpening is { } opening)
+        {
+            _title.Text = opening.Kind switch { OpeningKind.Door => "Tür", OpeningKind.Window => "Fenster", _ => "Durchgang" };
+            _openingBox.Visible = true;
+            _thicknessBox.Visible = false;
+            var isWindow = opening.Kind == OpeningKind.Window;
+            _openingKind.Visible = !isWindow;
+            if (!isWindow) _openingKind.Select(_openingKind.GetItemIndex((int)opening.Kind));
+            _openingWidth.Value = opening.Width;
+            _openingHeight.Value = opening.Height;
+            _openingSillLabel.Visible = _openingSill.Visible = isWindow;
+            _openingSill.Value = opening.SillHeight;
+            _doorButtons.Visible = opening.Kind == OpeningKind.Door;
+            var hostWall = level.GetWall(opening.WallId);
+            var range = OpeningPlacement.Range(level, hostWall, opening.Width);
+            _info.Text = range is { } r
+                ? $"Abstand zur Wand: {Format.Metres(opening.Offset - r.Min)} / {Format.Metres(r.Max - opening.Offset)}\nWanddicke: {hostWall.Thickness} mm"
+                : $"Wanddicke: {hostWall.Thickness} mm";
         }
         else if (_context.SelectedZone is { } zone)
         {
@@ -162,6 +212,22 @@ public partial class PropertiesPanel : PanelContainer
         var room = RoomDetection.RoomAt(_context.Rooms, point);
         if (room is null || (room.Info?.Name ?? "") == _roomName.Text.Trim()) return;
         _context.Execute(new SetRoomNameCommand(_context.Project, _context.LevelId, point, _roomName.Text));
+    }
+
+    private SpinBox OpeningSpin(string label, int min, int max, Action<int> commit)
+    {
+        _openingBox.AddChild(new Label { Text = label });
+        var spin = new SpinBox { MinValue = min, MaxValue = max, Step = 5, Suffix = "mm" };
+        spin.ValueChanged += v => { if (!_updating) commit((int)Math.Round(v)); };
+        _openingBox.AddChild(spin);
+        return spin;
+    }
+
+    private void SetOpening(OpeningKind? kind = null, int? width = null, int? height = null, int? sill = null, bool? flip = null, bool? hingeAtB = null)
+    {
+        if (_updating || _context.SelectedOpeningId is not { } id) return;
+        var ok = _context.Stack.Execute(new SetOpeningCommand(_context.Project, _context.LevelId, id, kind, width, height, sill, flip, hingeAtB));
+        if (!ok) Refresh(); // e.g. too wide for the wall: show the old values again
     }
 
     private void OnZoneEdgeSelected(long index)

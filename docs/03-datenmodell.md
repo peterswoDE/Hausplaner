@@ -47,9 +47,18 @@ IDs sind kurze Strings (`"w_8f3a"`), stabil über Speichern/Laden.
 
 ## Opening (Tür/Fenster)
 
-`Opening { id, wallId, kind (door|window|passage), offset, width, height, sillHeight, flip }`
+`Opening { id, wallId, kind (door|window|passage), offset, width, height, sillHeight, flip, hingeAtB }`
 - `offset` = Abstand der Öffnungsmitte vom Knoten `a` entlang der Achse.
-- Wird eine Wand geteilt, wandert die Öffnung in das Teilstück, in dem ihre Mitte liegt.
+- `sillHeight` = Unterkante über Geschossboden (Tür 0, Fenster Standard 900). Standardmaße: Tür 885 × 2010,
+  Fenster 1010 × 1260.
+- `flip`: Tür schlägt nach rechts der Wandrichtung a→b auf (sonst links). `hingeAtB`: Band (Scharnier) an der
+  Laibung Richtung `b` (sonst Richtung `a`). `hingeAtB` kam in M5 dazu; fehlt es in einer Datei, gilt `false`
+  (rein additive Erweiterung, daher kein neues `formatVersion`).
+- Wird eine Wand geteilt, wandert die Öffnung in das Teilstück, in dem ihre Mitte liegt. Werden doppelte Wände
+  zusammengelegt, wandert sie auf die bleibende (bei umgekehrter Richtung mit gespiegeltem `offset`/`flip`/`hingeAtB`).
+  Mit der Wand wird auch die Öffnung gelöscht; wird die Wand kürzer, wird `offset` auf die Wand geklemmt.
+- Platzierung (`OpeningPlacement`): Die Öffnung hält von anschließenden Wänden die halbe Dicke Abstand und darf
+  andere Öffnungen derselben Wand nicht überlappen (Berühren ist erlaubt); sonst lehnt das Command ab.
 
 ## Räume (abgeleitet)
 
@@ -115,8 +124,8 @@ Schneidet automatisch eine Deckenöffnung ins obere Geschoss.
 
 Endung `.hausplan`, Inhalt JSON (UTF-8 ohne BOM, eingerückt, Umlaute unmaskiert, damit Git-Diffs lesbar bleiben).
 Geschrieben wird atomar (temporäre Datei, dann umbenennen). Beim Laden werden IDs und Verweise geprüft
-(Fehler → verständliche Meldung) und der Wandgraph normalisiert. Öffnungen und Bodenzonen werden bereits
-gespeichert und geladen, bearbeitbar sind sie erst ab M4/M5.
+(Fehler → verständliche Meldung) und der Wandgraph normalisiert. Öffnungen müssen auf eine vorhandene Wand
+verweisen und gültige Maße haben.
 
 ```json
 {

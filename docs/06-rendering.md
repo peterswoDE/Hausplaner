@@ -11,6 +11,11 @@
   (Wände + Räume) ausgeschnitten ist – sonst würde das Gelände abgesenkte Böden (Sitzgrube) verdecken. Material `ground`.
 - Böden (M4): pro Raum ein Mesh `{Geschoss}_{Raum}_Boden` mit allen Höhenflächen, Auftritten und Stufenflächen;
   Zonen mit eigenem Material bekommen ein eigenes Mesh `{Geschoss}_{Raum}_Boden_{ZonenId}`.
+- Öffnungen (M5): Wandseiten bekommen rechteckige Löcher (Clipper-Differenz, dann trianguliert), dazu Laibungen,
+  Sturzunterseite und Brüstung/Schwelle über die volle Wanddicke. Fenster: weißer Rahmen 60 mm, 70 mm tief,
+  mittig in der Wand, mit Glasscheibe (`frame`, `glass` – halbtransparent). Tür: Zarge über die Wanddicke und
+  geschlossenes Türblatt bündig zur Aufschlagseite (`frame`, `door`). Durchgang: nur das Loch.
+  Meshes: `{Geschoss}_Fenster_{id}_Rahmen/_Glas`, `{Geschoss}_Tuer_{id}_Zarge/_Blatt`.
 - Materialschlüssel kommen aus dem Core (`MeshData.MaterialKey`), die App ordnet sie Godot-Materialien zu.
 - „Dach ab“: Wände oberhalb einer Schnitthöhe ausblenden oder Geschosse darüber verstecken (Puppenhaus-Ansicht).
 

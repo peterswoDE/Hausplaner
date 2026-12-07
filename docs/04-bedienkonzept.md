@@ -10,11 +10,11 @@ Geschoss-Umschalter oben (EG / OG / +).
 
 | Taste | Werkzeug | Verhalten |
 |---|---|---|
-| V | Auswählen | Klick wählt Knoten/Wand/Zone/Raum (in dieser Reihenfolge); Ziehen verschiebt (Zonen im Raster); Entf löscht; Doppelklick in einen Raum (auch auf einer Zone) → Name bearbeiten |
+| V | Auswählen | Klick wählt Knoten/Öffnung/Wand/Zone/Raum (in dieser Reihenfolge); Ziehen verschiebt (Zonen im Raster); Entf löscht; Doppelklick in einen Raum (auch auf einer Zone) → Name bearbeiten |
 | W | Wand | Klick-Klick-Klick zeichnet eine Wandkette; Doppelklick oder Esc beendet; Klick auf Startpunkt schließt |
 | R | Raum | Rechteck aufziehen (oder zwei Ecken klicken) → vier Wände; schließt an bestehende Wände an |
-| D | Tür | Klick auf Wand setzt Tür (Standard 885 × 2010 mm) |
-| F | Fenster | Klick auf Wand setzt Fenster (Standard 1010 × 1260 mm, Brüstung 900 mm) |
+| D | Tür | Klick auf Wand setzt Tür (Standard 885 × 2010 mm); Vorschau unter dem Mauszeiger, rastet in der Wandmitte ein, Abstände zu den Wänden stehen dran; rot = passt nicht. Aufschlag zur Seite des Mauszeigers; Aufschlag/Anschlag im Panel umschaltbar, dort auch Tür ↔ Durchgang |
+| F | Fenster | Klick auf Wand setzt Fenster (Standard 1010 × 1260 mm, Brüstung 900 mm); Breite, Höhe, Brüstung im Panel. Ausgewählte Öffnungen lassen sich mit V entlang der Wand ziehen |
 | P | Podest/Bodenzone | Rechteck aufziehen oder Eckpunkte klicken (schließen: erster Punkt, Doppelklick oder Enter; Rücktaste nimmt den letzten Punkt zurück). Neue Zonen starten mit der zuletzt gewählten Höhe (anfangs +170 mm) und sind danach ausgewählt. Höhe per Mausrad über der ausgewählten Zone (±10 mm, mit Shift ±100 mm; eine Raddrehfolge = ein Rückgängig-Schritt) oder im Panel, dort auch Kante: Stufen / senkrechte Kante |
 | M | Messen | Abstand zwischen zwei Punkten anzeigen |
 

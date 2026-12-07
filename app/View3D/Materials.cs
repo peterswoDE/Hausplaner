@@ -18,6 +18,9 @@ public static class Materials
         ["concrete"] = ("b4b2ad", 0.85f),
         ["carpet"] = ("8d9aa5", 1.0f),
         ["ground"] = ("c5ccbb", 1.0f),
+        [MaterialKeys.Frame] = ("fbfbf8", 0.45f),    // white frames
+        [MaterialKeys.DoorLeaf] = ("ece6da", 0.55f),
+        [MaterialKeys.Glass] = ("bcd6e4", 0.05f),
     };
 
     public static Material Get(string key)
@@ -25,6 +28,13 @@ public static class Materials
         if (Cache.TryGetValue(key, out var cached)) return cached;
         var (color, roughness) = Presets.TryGetValue(key, out var preset) ? preset : Presets[MaterialKeys.Floor];
         var material = new StandardMaterial3D { AlbedoColor = new Color(color), Roughness = roughness };
+        if (key == MaterialKeys.Glass)
+        {
+            material.Transparency = BaseMaterial3D.TransparencyEnum.Alpha;
+            material.AlbedoColor = new Color(color) with { A = 0.28f };
+            material.Metallic = 0.2f;
+            material.CullMode = BaseMaterial3D.CullModeEnum.Disabled;
+        }
         Cache[key] = material;
         return material;
     }

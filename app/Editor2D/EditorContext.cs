@@ -46,6 +46,10 @@ public sealed class EditorContext
 
     public string? SelectedZoneId { get; private set; }
 
+    public string? SelectedOpeningId { get; private set; }
+
+    public Opening? SelectedOpening => SelectedOpeningId is { } id ? Level.FindOpening(id) : null;
+
     public FloorZone? SelectedZone => SelectedZoneId is { } id ? Level.FloorZones.FirstOrDefault(z => z.Id == id) : null;
 
     public Room? SelectedRoom => SelectedRoomPoint is { } p ? RoomDetection.RoomAt(Rooms, p) : null;
@@ -93,9 +97,11 @@ public sealed class EditorContext
         FileStateChanged?.Invoke();
     }
 
-    public void Select(string? nodeId, string? wallId, PointD? roomPoint = null, string? zoneId = null)
+    public void Select(string? nodeId, string? wallId, PointD? roomPoint = null, string? zoneId = null, string? openingId = null)
     {
-        if (SelectedNodeId == nodeId && SelectedWallId == wallId && SelectedRoomPoint == roomPoint && SelectedZoneId == zoneId) return;
+        if (SelectedNodeId == nodeId && SelectedWallId == wallId && SelectedRoomPoint == roomPoint && SelectedZoneId == zoneId
+            && SelectedOpeningId == openingId) return;
+        SelectedOpeningId = openingId;
         SelectedNodeId = nodeId;
         SelectedWallId = wallId;
         SelectedRoomPoint = roomPoint;
@@ -108,11 +114,12 @@ public sealed class EditorContext
 
     public void DeleteSelection()
     {
-        if (SelectedWallId is null && SelectedNodeId is null && SelectedZoneId is null) return;
+        if (SelectedWallId is null && SelectedNodeId is null && SelectedZoneId is null && SelectedOpeningId is null) return;
         Execute(new DeleteElementsCommand(Project, LevelId,
             SelectedWallId is null ? [] : [SelectedWallId],
             SelectedNodeId is null ? [] : [SelectedNodeId],
-            SelectedZoneId is null ? [] : [SelectedZoneId]));
+            SelectedZoneId is null ? [] : [SelectedZoneId],
+            SelectedOpeningId is null ? [] : [SelectedOpeningId]));
     }
 
     /// <summary>
@@ -143,8 +150,9 @@ public sealed class EditorContext
         var wall = SelectedWallId is not null && Level.FindWall(SelectedWallId) is not null ? SelectedWallId : null;
         var room = SelectedRoom is not null ? SelectedRoomPoint : null;
         var zone = SelectedZone is not null ? SelectedZoneId : null;
+        var opening = SelectedOpening is not null ? SelectedOpeningId : null;
         var heightCommand = _heightCommand;
-        Select(node, wall, room, zone);
+        Select(node, wall, room, zone, opening);
         _heightCommand = heightCommand; // a height change must not end the wheel merge
     }
 }

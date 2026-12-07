@@ -45,8 +45,8 @@ Jeder Meilenstein endet mit etwas, das man anfassen kann. Abnahmekriterien müss
 **Abnahme:** Wohnzimmer mit +170-mm-Podest und −450-mm-Sitzgrube sieht in 3D richtig aus.
 
 ## M5 – Türen und Fenster
-- [ ] Öffnungen setzen/verschieben auf Wänden, Symbole im Grundriss (Türaufschlag)
-- [ ] Aussparungen im 3D-Wandmesh, einfache Tür-/Fensterrahmen
+- [x] Öffnungen setzen/verschieben auf Wänden, Symbole im Grundriss (Türaufschlag)
+- [x] Aussparungen im 3D-Wandmesh, einfache Tür-/Fensterrahmen
 
 ## M6 – Mehrere Geschosse
 - [ ] Geschosse anlegen/umschalten, darunterliegendes Geschoss blass einblenden
