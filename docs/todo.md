@@ -29,7 +29,7 @@ in `05-roadmap.md`.
 
 ## Neue Funktionen
 
-- [ ] **Mess-Werkzeug (L):** Abstand zwischen zwei Punkten anzeigen (mit Fang).
+- [x] **Mess-Werkzeug (L):** Abstand zwischen zwei Punkten anzeigen (mit Fang).
 - [x] **Tore:** Garagentore (Sektionaltor, breite Öffnung) als Öffnungsart.
 - [ ] **Keller:** Geschoss unterhalb des Erdgeschosses anlegen (Elevation < 0, im Gelände).
 - [ ] **Freitragende Treppen:** Treppen ohne Unterbau (Stufen an der Wand / schwebend), damit man mehrere

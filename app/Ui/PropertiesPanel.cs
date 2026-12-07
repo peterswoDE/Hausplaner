@@ -754,6 +754,10 @@ public partial class PropertiesPanel : PanelContainer
                 _roofPitch.Value = c.NewRoofPitch;
                 _roofExtras.Visible = false;
                 break;
+            case ToolKind.Measure:
+                _title.Text = "Messen";
+                _info.Text = "Zwei Punkte klicken. Die Messung bleibt stehen, bis du neu misst; sie verändert nichts am Plan.";
+                break;
             case ToolKind.Furniture:
                 _title.Text = "Möbel";
                 _info.Text = "";
