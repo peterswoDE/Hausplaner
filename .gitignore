@@ -1,0 +1,22 @@
+# Godot
+.godot/
+.import/
+export.cfg
+export_presets.cfg
+*.translation
+# .NET
+bin/
+obj/
+*.user
+.vs/
+TestResults/
+# Builds
+build/
+dist/
+# OS / Editor
+Thumbs.db
+.DS_Store
+.vscode/*
+!.vscode/extensions.json
+# Lokale Testprojekte
+*.hausplan.bak

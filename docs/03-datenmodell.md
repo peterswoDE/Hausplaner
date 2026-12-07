@@ -1,0 +1,122 @@
+# Datenmodell
+
+## Einheiten und Koordinaten
+
+- Alle Längen im Modell in **ganzen Millimetern** (`int`, Flächen als `long`).
+- Grundriss-Koordinaten: **X nach rechts, Y nach oben** (wie auf Papier, Norden = +Y).
+- Höhen: Millimeter über Geschossboden (Geschoss selbst hat eine absolute Höhe).
+- Umrechnung nach Godot 3D (Meter, Y-up): `x3d = X/1000`, `y3d = (Level.Elevation + Höhe)/1000`, `z3d = -Y/1000`.
+- Rasterfang Standard 100 mm, mit Alt feiner (10 mm).
+
+## Übersicht
+
+```
+Project
+ ├─ formatVersion, name, settings
+ └─ levels[]                 Geschosse
+     ├─ nodes[]              Wandknoten
+     ├─ walls[]              Wände zwischen zwei Knoten
+     ├─ openings[]           Türen/Fenster in Wänden
+     ├─ floorZones[]         Bodenbereiche mit Höhenversatz (Podest, Stufe, Senke)
+     ├─ roomInfos[]          Metadaten zu (abgeleiteten) Räumen
+     └─ (später) stairs[], furniture[]
+```
+
+IDs sind kurze Strings (`"w_8f3a"`), stabil über Speichern/Laden.
+
+## Level (Geschoss)
+
+| Feld | Typ | Bedeutung |
+|---|---|---|
+| id, name | string | z. B. „EG“, „OG“ |
+| elevation | int mm | Höhe der Rohdecke über Null |
+| wallHeight | int mm | Standard-Wandhöhe (2500) |
+| slabThickness | int mm | Deckenstärke zum nächsten Geschoss (200) |
+
+## WallNode, Wall
+
+- `WallNode { id, x, y }`
+- `Wall { id, a, b, thickness, height? }`, `a`/`b` sind Knoten-IDs, `height` null = Level-Standard.
+- Die Wandachse liegt mittig. Wandkörper werden an Knoten verschnitten (Gehrung bei 2 Wänden, Polygonvereinigung ab 3).
+- Invarianten: keine zwei Knoten an derselben Position, keine Wand der Länge 0, Wände kreuzen sich nur an Knoten
+  (Kreuzungen werden beim Einfügen aufgelöst, indem beide Wände geteilt werden).
+
+## Opening (Tür/Fenster)
+
+`Opening { id, wallId, kind (door|window|passage), offset, width, height, sillHeight, flip }`
+- `offset` = Abstand der Öffnungsmitte vom Knoten `a` entlang der Achse.
+- Wird eine Wand geteilt, wandert die Öffnung in das Teilstück, in dem ihre Mitte liegt.
+
+## Räume (abgeleitet)
+
+Räume werden **nicht gespeichert**, sondern aus dem Wandgraph berechnet (siehe Architektur).
+Ein berechneter Raum hat: Umriss-Polygon (Innenkante der Wände), Fläche, Liste angrenzender Wände.
+
+`RoomInfo { id, anchorX, anchorY, name, floorMaterial, ceilingHeight? }` speichert, was der Nutzer am Raum einstellt.
+Zuordnung: der Raum, in dessen Polygon der Anker liegt. Wird ein Raum geteilt, behält der Teil mit dem Anker die Infos.
+Verwaiste RoomInfos (Anker in keinem Raum) werden beim Speichern entfernt.
+
+## FloorZone (Bodenzone): das Herzstück für Stufen und Podeste
+
+`FloorZone { id, polygon: [ {x,y} … ], heightOffset, material?, edgeStyle }`
+
+- Polygon in Geschoss-Koordinaten, gegen den Uhrzeigersinn, einfach (nicht selbstüberschneidend).
+- `heightOffset` in mm relativ zum Geschossboden: `+400` = Podest, `-300` = abgesenkte Sitzecke.
+- Zonen liegen **in Listenreihenfolge übereinander**: Die spätere Zone gewinnt dort, wo sie eine frühere überdeckt.
+  So entsteht ein Podest auf dem Podest, ohne Sonderfälle.
+- Zonen dürfen Raumgrenzen überschreiten; im Mesh werden sie pro Raum gegen die Raumfläche geclippt
+  (unter Wänden kein Boden).
+- `edgeStyle`: `steps` (Standard) oder `wall` (senkrechte Kante, z. B. Brüstung) oder `ramp` (später).
+
+### Effektive Bodenhöhe
+
+`h(p) = heightOffset der obersten Zone, die p enthält, sonst 0`.
+
+### Stufenerzeugung
+
+An jeder Kante, an der sich `h` ändert, entsteht eine Kante mit Höhendifferenz `Δ`.
+- `Δ ≤ maxRiser` (Einstellung, Standard 180 mm): eine senkrechte Stufenfläche.
+- `Δ > maxRiser` und `edgeStyle = steps`: `n = ceil(Δ / maxRiser)` gleich hohe Stufen, jede mit Auftritt
+  `tread` (Standard 280 mm), immer **in die tiefere Fläche hineingebaut**.
+  Passt die Treppe dort nicht hin (Wand, andere Zone), meldet `Validation` eine Warnung und es wird eine senkrechte Kante erzeugt.
+- `edgeStyle = wall`: immer eine senkrechte Fläche.
+
+### Beispiele
+
+- Wohnzimmer 8 × 5 m, Podest 3 × 2 m in der Ecke, +170 mm → eine Stufe.
+- Sitzgrube 3 × 3 m in der Mitte, −450 mm → drei Stufen nach innen. Bei negativer Zone liegt die tiefere
+  Seite innen, also werden die Stufen in die Zone hineingebaut.
+- Split-Level: Hälfte des Raums +600 mm mit `edgeStyle = wall`, plus separate Treppenzone.
+
+## Stairs (später, Meilenstein 6)
+
+Verbindung zwischen Geschossen: `Stair { id, fromLevel, toLevel, path (Polylinie), width, kind (straight|L|U) }`.
+Schneidet automatisch eine Deckenöffnung ins obere Geschoss.
+
+## Dateiformat
+
+Endung `.hausplan`, Inhalt JSON (UTF-8, eingerückt, damit Git-Diffs lesbar bleiben).
+
+```json
+{
+  "formatVersion": 1,
+  "name": "Mein Haus",
+  "settings": { "maxRiser": 180, "tread": 280, "gridSize": 100 },
+  "levels": [
+    {
+      "id": "l_eg", "name": "EG", "elevation": 0, "wallHeight": 2500, "slabThickness": 200,
+      "nodes": [ { "id": "n1", "x": 0, "y": 0 }, { "id": "n2", "x": 8000, "y": 0 } ],
+      "walls": [ { "id": "w1", "a": "n1", "b": "n2", "thickness": 240 } ],
+      "openings": [],
+      "floorZones": [
+        { "id": "z1", "polygon": [ {"x":5000,"y":3000}, {"x":8000,"y":3000}, {"x":8000,"y":5000}, {"x":5000,"y":5000} ],
+          "heightOffset": 170, "edgeStyle": "steps" }
+      ],
+      "roomInfos": [ { "id": "r1", "anchorX": 4000, "anchorY": 2500, "name": "Wohnzimmer", "floorMaterial": "oak" } ]
+    }
+  ]
+}
+```
+
+Formatänderungen: `formatVersion` erhöhen, Migration `vN → vN+1` in `Serialization/Migrations`, Testdatei
+der alten Version unter `tests/.../TestData/` ablegen.

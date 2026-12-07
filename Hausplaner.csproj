@@ -1,0 +1,18 @@
+<Project Sdk="Godot.NET.Sdk/4.7.1">
+  <!-- SDK-Version muss zur installierten Godot-.NET-Version passen. -->
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <EnableDynamicLoading>true</EnableDynamicLoading>
+    <Nullable>enable</Nullable>
+    <LangVersion>latest</LangVersion>
+    <RootNamespace>Hausplaner.App</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <!-- Godot-Projekt kompiliert nur app/. Core und Tests sind eigene Projekte. -->
+    <Compile Remove="core/**" />
+    <Compile Remove="tests/**" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="core/Hausplaner.Core.csproj" />
+  </ItemGroup>
+</Project>

@@ -1,0 +1,67 @@
+# Roadmap
+
+Jeder Meilenstein endet mit etwas, das man anfassen kann. Abnahmekriterien müssen erfüllt sein, bevor der nächste beginnt.
+
+## M0 – Gerüst
+- [ ] Godot .NET öffnet das Projekt, `Main.tscn` startet mit leerem Fenster (SDK-Version in `Hausplaner.csproj` und `project.godot` ggf. an installierte Version anpassen)
+- [ ] `Hausplaner.sln` anlegen (`dotnet new sln`, alle drei Projekte hinzufügen), Testprojekt laut `tests/README.md` erzeugen; `dotnet build` und `dotnet test` laufen grün
+- [ ] Core hat `Project`/`Level`-Grundtypen und einen Beispieltest
+
+**Abnahme:** App startet, ein Test läuft, alles in Git.
+
+## M1 – Wände zeichnen (2D)
+- [ ] Rasteransicht mit Zoom/Pan
+- [ ] Wand-Werkzeug mit Ketten, Rasterfang, Knotenfang, Winkelfang
+- [ ] Wände treffen sich sauber (Knoten teilen, Kreuzungen auflösen) – mit Tests
+- [ ] Wandkörper mit Dicke und sauberen Ecken gezeichnet
+- [ ] Commands + Undo/Redo
+- [ ] Auswählen, Verschieben von Knoten, Löschen
+
+**Abnahme:** Ein Grundriss mit 5 Räumen lässt sich in < 5 Minuten zeichnen, jede Aktion ist rückgängig machbar.
+
+## M2 – Räume und Speichern
+- [ ] Raumerkennung aus Wandgraph (Tests: Rechteck, L-Form, T-Kreuzung, Raum im Raum)
+- [ ] Räume mit Fläche (m²), Name editierbar im Panel
+- [ ] Raum-Werkzeug (Rechteck → vier Wände)
+- [ ] Speichern/Laden `.hausplan`, Autosave
+- [ ] Live-Maße und exakte Längeneingabe
+
+**Abnahme:** Haus speichern, App neu starten, laden: alles identisch, Raumnamen erhalten.
+
+## M3 – 3D-Ansicht
+- [ ] Mesher im Core: Wände (mit Höhe), Böden pro Raum
+- [ ] View3D mit Orbit-Kamera, Licht, einfachen Materialien
+- [ ] Tab-Umschaltung, nur geänderte Geschosse neu bauen
+
+**Abnahme:** Grundriss aus M2 erscheint korrekt in 3D, Änderungen in 2D sind nach Umschalten sofort sichtbar.
+
+## M4 – Bodenzonen, Podeste, Stufen ⭐
+- [ ] FloorZone im Modell + Werkzeug P (Rechteck und Polygon)
+- [ ] Höhe per Mausrad/Panel, Farbcodierung in 2D
+- [ ] Effektive Höhe + Stufenkanten im Core (Tests: Podest, Sitzgrube, gestapelte Zonen, Zone über Raumgrenze)
+- [ ] Mehrstufige Übergänge mit maxRiser/tread, Warnung wenn kein Platz
+- [ ] Stufen und Podeste im 3D-Mesh
+
+**Abnahme:** Wohnzimmer mit +170-mm-Podest und −450-mm-Sitzgrube sieht in 3D richtig aus.
+
+## M5 – Türen und Fenster
+- [ ] Öffnungen setzen/verschieben auf Wänden, Symbole im Grundriss (Türaufschlag)
+- [ ] Aussparungen im 3D-Wandmesh, einfache Tür-/Fensterrahmen
+
+## M6 – Mehrere Geschosse
+- [ ] Geschosse anlegen/umschalten, darunterliegendes Geschoss blass einblenden
+- [ ] Decken zwischen Geschossen, Treppen mit Deckenöffnung
+- [ ] 3D: alle Geschosse, oberes optional ausblenden („Dach ab“)
+
+## M7 – Export und Renderings
+- [ ] Grundriss als PNG/PDF
+- [ ] 3D als glTF (.glb) für Blender
+- [ ] Screenshot in hoher Auflösung aus der 3D-Ansicht
+- [ ] Optional: Tiefenbild + Screenshot für KI-Renderings exportieren (siehe `06-rendering.md`)
+
+## Später / Ideen
+- Möbel (Bibliothek einfacher Modelle, Drag & Drop)
+- Dach-Werkzeug (Satteldach/Pultdach/Flachdach) – bewusst spät, ist aufwendig
+- Begehen in Ich-Perspektive
+- Materialien/Texturen, Tageszeit-Licht
+- Installer (Inno Setup), Auto-Update

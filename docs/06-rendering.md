@@ -1,0 +1,21 @@
+# 3D, Export und Renderings
+
+## Stufe 1 – Echtzeit in Godot
+- Renderer: Forward+.
+- Licht: `DirectionalLight3D` (Sonne) mit Schatten + `WorldEnvironment` mit Himmel; SSAO an, SDFGI optional (Einstellung „Qualität“).
+- Materialien: `StandardMaterial3D`, wenige Presets (Putz weiß, Eiche, Fliese, Beton, Teppich).
+- Materialschlüssel kommen aus dem Core (`MeshData.MaterialKey`), die App ordnet sie Godot-Materialien zu.
+- „Dach ab“: Wände oberhalb einer Schnitthöhe ausblenden oder Geschosse darüber verstecken (Puppenhaus-Ansicht).
+
+## Stufe 2 – Export für Blender
+- Godot `GLTFDocument` + `GLTFState`: aktuelle 3D-Szene als `.glb` speichern.
+- Ein Mesh pro Raum/Element mit sprechenden Namen (`EG_Wohnzimmer_Boden`, `EG_Wand_w12`), Materialien mit Preset-Namen,
+  damit man sie in Blender schnell ersetzen kann.
+- Maßstab 1 Einheit = 1 Meter, Y-up (Blender konvertiert beim Import).
+
+## Stufe 3 – KI-Renderings (optional)
+Idee: Aus der 3D-Ansicht Bild + Tiefenkarte (+ evtl. Kantenbild) exportieren und mit einem Bildmodell
+(z. B. lokal über ComfyUI mit ControlNet Depth) zu einem fotorealistischen Bild machen lassen.
+- Export: Farbbild, Tiefenbild (normalisiert, 16 bit PNG), Kamera-Parameter als JSON.
+- Die eigentliche KI-Anbindung ist **nicht** Teil des Kerns; zunächst nur Export der Eingabebilder.
+- Später denkbar: Plugin-Schnittstelle, die die Bilder an einen lokalen Dienst schickt und das Ergebnis anzeigt.
