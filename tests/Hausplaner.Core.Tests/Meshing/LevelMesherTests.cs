@@ -137,4 +137,77 @@ public class LevelMesherTests
     {
         Assert.Empty(Build(new Plan()));
     }
+
+    [Fact]
+    public void SittingPit_FloorAtStepHeights_RisersFaceIntoThePit()
+    {
+        var plan = new Plan();
+        plan.Rect(0, 0, 8000, 5000, 200);
+        plan.Zone(2500, 1000, 5500, 4000, -450);
+
+        var floor = Build(plan).Single(m => m.MaterialKey == MaterialKeys.Floor);
+
+        AssertWellFormed(floor);
+        Assert.Equal(new[] { -0.45f, -0.3f, -0.15f, 0f }, floor.Positions.Select(p => MathF.Round(p.Y, 3)).Distinct().Order());
+        var center = new Vec3(4, 0, -2.5f);
+        for (var i = 0; i < floor.Positions.Length; i++)
+        {
+            var n = floor.Normals[i];
+            if (n.Y != 0) continue; // horizontal
+            var toCenter = center - floor.Positions[i];
+            Assert.True(Vec3.Dot(n, new Vec3(toCenter.X, 0, toCenter.Z)) > 0, "riser must face the pit");
+        }
+        Assert.Equal(7.8 * 4.8, HorizontalArea(floor) - RiserArea(floor), 3);
+    }
+
+    [Fact]
+    public void Podest_RisersFaceOutward_ZoneMaterialGetsOwnMesh()
+    {
+        var plan = new Plan();
+        plan.Rect(0, 0, 8000, 5000, 200);
+        var id = plan.Zone(3000, 2000, 5000, 3000, 170);
+        plan.Stack.Execute(new SetFloorZoneCommand(plan.Project, plan.Level.Id, id, material: "carpet"));
+
+        var meshes = Build(plan);
+
+        var podest = meshes.Single(m => m.MaterialKey == "carpet");
+        AssertWellFormed(podest);
+        Assert.All(podest.Positions, p => Assert.Equal(0.17f, p.Y, 4));
+        Assert.EndsWith($"_Boden_{id}", podest.Name);
+        var floor = meshes.Single(m => m.MaterialKey == MaterialKeys.Floor);
+        AssertWellFormed(floor);
+        Assert.Equal(2 * (2 + 1) * 0.17, RiserArea(floor), 4);
+        for (var i = 0; i < floor.Positions.Length; i++)
+        {
+            var n = floor.Normals[i];
+            if (n.Y != 0) continue;
+            var fromCenter = floor.Positions[i] - new Vec3(4, 0, -2.5f);
+            Assert.True(Vec3.Dot(n, fromCenter) > 0, "riser must face away from the podest");
+        }
+    }
+
+    [Fact]
+    public void Ground_HasTheHouseCutOut()
+    {
+        var plan = new Plan();
+        plan.Rect(0, 0, 8000, 5000, 200);
+
+        var ground = GroundMesher.Build(plan.Level, halfSizeMm: 20_000);
+
+        AssertWellFormed(ground);
+        Assert.All(ground.Positions, p => Assert.Equal(-0.01f, p.Y, 4));
+        Assert.Equal(40.0 * 40 - 8.2 * 5.2, HorizontalArea(ground), 2);
+    }
+
+    private static double RiserArea(MeshData mesh)
+    {
+        double sum = 0;
+        for (var i = 0; i < mesh.Indices.Length; i += 3)
+        {
+            if (mesh.Normals[mesh.Indices[i]].Y != 0) continue;
+            var (a, b, c) = (mesh.Positions[mesh.Indices[i]], mesh.Positions[mesh.Indices[i + 1]], mesh.Positions[mesh.Indices[i + 2]]);
+            sum += Vec3.Cross(b - a, c - a).Length / 2;
+        }
+        return sum;
+    }
 }

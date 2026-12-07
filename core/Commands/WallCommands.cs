@@ -65,9 +65,10 @@ public sealed class MoveNodesCommand(Project project, string levelId, IReadOnlyC
     }
 }
 
-/// <summary>Deletes walls and nodes (a deleted node takes its walls with it).</summary>
+/// <summary>Deletes walls, nodes (a deleted node takes its walls with it) and floor zones.</summary>
 public sealed class DeleteElementsCommand(
-    Project project, string levelId, IReadOnlyCollection<string> wallIds, IReadOnlyCollection<string> nodeIds)
+    Project project, string levelId, IReadOnlyCollection<string> wallIds, IReadOnlyCollection<string> nodeIds,
+    IReadOnlyCollection<string>? zoneIds = null)
     : LevelEditCommand(project, levelId)
 {
     public override string Description => "Löschen";
@@ -76,8 +77,10 @@ public sealed class DeleteElementsCommand(
     {
         var walls = wallIds.ToHashSet();
         var nodes = nodeIds.ToHashSet();
+        var zones = (zoneIds ?? []).ToHashSet();
         var removed = level.WallList.RemoveAll(w => walls.Contains(w.Id) || nodes.Contains(w.A) || nodes.Contains(w.B));
         removed += level.NodeList.RemoveAll(n => nodes.Contains(n.Id));
+        removed += level.FloorZoneList.RemoveAll(z => zones.Contains(z.Id));
         return removed > 0;
     }
 }

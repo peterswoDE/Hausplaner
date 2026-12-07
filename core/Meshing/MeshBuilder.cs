@@ -67,6 +67,21 @@ internal sealed class MeshBuilder(string name, string materialKey)
         top.HorizontalTriangles(Triangulation.Triangulate([polygon]), topMm);
     }
 
+    /// <summary>Vertical face of a height change, facing the lower side.</summary>
+    public void Riser(Riser riser, double baseMm)
+    {
+        var (a, b) = PointD.Dot((riser.B - riser.A).Right, riser.TowardLow) > 0 ? (riser.A, riser.B) : (riser.B, riser.A);
+        var len = (float)(PointD.Distance(a, b) / 1000);
+        if (len < 1e-6f || riser.High <= riser.Low) return;
+        var toward = riser.TowardLow.Normalized();
+        var n = new Vec3((float)toward.X, 0, (float)-toward.Y);
+        var (lo, hi) = (baseMm + riser.Low, baseMm + riser.High);
+        var u0 = (float)((a.X + a.Y) / 1000);
+        var (v0, v1) = ((float)(lo / 1000), (float)(hi / 1000));
+        Quad(To3D(a, lo), To3D(b, lo), To3D(b, hi), To3D(a, hi), n,
+            new Vec2(u0, v0), new Vec2(u0 + len, v0), new Vec2(u0 + len, v1), new Vec2(u0, v1));
+    }
+
     public MeshData Build() =>
         new(name, materialKey, _positions.ToArray(), _normals.ToArray(), _uvs.ToArray(), _indices.ToArray());
 }

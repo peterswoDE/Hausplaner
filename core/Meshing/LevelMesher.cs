@@ -5,15 +5,18 @@ namespace Hausplaner.Core.Meshing;
 
 /// <summary>
 /// Builds the 3D meshes of one level (docs/02-architektur.md → 3D aktualisieren): one mesh per wall (sides),
-/// the wall joints, the dark wall cut on top, and one floor per room on the room's net floor area
-/// (no floor under walls). Heights are relative to the level's elevation.
+/// the wall joints, the dark wall cut on top, and per room its floor regions at their heights (floor zones and steps,
+/// docs/03-datenmodell.md → Bodenzonen) with the risers between them; no floor under walls.
+/// Zones with their own material get a separate mesh. Heights are relative to the level's elevation.
 /// </summary>
 public static class LevelMesher
 {
-    public static IReadOnlyList<MeshData> Build(Level level, WallFootprint? footprint = null, IReadOnlyList<Room>? rooms = null)
+    public static IReadOnlyList<MeshData> Build(Level level, ProjectSettings? settings = null, WallFootprint? footprint = null,
+        IReadOnlyList<Room>? rooms = null, IReadOnlyList<RoomFloor>? floors = null)
     {
         footprint ??= WallOutlines.Compute(level);
         rooms ??= RoomDetection.Detect(level, footprint);
+        floors ??= FloorLayout.ComputeAll(rooms, level, settings ?? new ProjectSettings());
         var baseMm = (double)level.Elevation;
         var result = new List<MeshData>();
         var cut = new MeshBuilder($"{level.Name}_Wandoberkante", MaterialKeys.WallCut);
@@ -37,12 +40,24 @@ public static class LevelMesher
         if (!cut.IsEmpty) result.Add(cut.Build());
 
         var unnamed = 0;
-        foreach (var room in rooms)
+        foreach (var floor in floors)
         {
+            var room = floor.Room;
             var name = room.Info is { Name.Length: > 0 } info ? info.Name : $"Raum{++unnamed}";
-            var floor = new MeshBuilder($"{level.Name}_{name}_Boden", room.Info?.FloorMaterial ?? MaterialKeys.Floor);
-            floor.HorizontalTriangles(room.FloorTriangles, baseMm);
-            if (!floor.IsEmpty) result.Add(floor.Build());
+            var roomMaterial = room.Info?.FloorMaterial ?? MaterialKeys.Floor;
+            var main = new MeshBuilder($"{level.Name}_{name}_Boden", roomMaterial);
+            var own = new Dictionary<string, MeshBuilder>(); // zone id → mesh for zones with their own material
+            foreach (var region in floor.Regions)
+            {
+                var mesh = main;
+                if (region.Material is { Length: > 0 } material && material != roomMaterial && region.ZoneId is { } zoneId
+                    && !own.TryGetValue(zoneId, out mesh!))
+                    own[zoneId] = mesh = new MeshBuilder($"{level.Name}_{name}_Boden_{zoneId}", material);
+                mesh.HorizontalTriangles(region.Triangles, baseMm + region.Height);
+            }
+            foreach (var riser in floor.Risers) main.Riser(riser, baseMm);
+            if (!main.IsEmpty) result.Add(main.Build());
+            result.AddRange(own.Values.Where(m => !m.IsEmpty).Select(m => m.Build()));
         }
         return result;
     }

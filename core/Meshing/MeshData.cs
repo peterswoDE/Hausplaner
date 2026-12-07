@@ -32,4 +32,5 @@ public static class MaterialKeys
     /// <summary>Top face of walls: the "cut" seen from above, dark like the floor plan.</summary>
     public const string WallCut = "wall_cut";
     public const string Floor = "floor";
+    public const string Ground = "ground";
 }

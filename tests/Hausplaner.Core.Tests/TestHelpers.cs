@@ -73,3 +73,20 @@ internal static class PlanShapes
         plan.Wall(x1, y2, x1, y1, thickness);
     }
 }
+
+internal static class PlanZones
+{
+    /// <summary>Adds a rectangular floor zone and returns its id.</summary>
+    public static string Zone(this Plan plan, int x1, int y1, int x2, int y2, int height,
+        Hausplaner.Core.Model.EdgeStyle style = Hausplaner.Core.Model.EdgeStyle.Steps)
+    {
+        var cmd = new Hausplaner.Core.Commands.AddFloorZoneCommand(plan.Project, plan.Level.Id,
+            [new(x1, y1), new(x2, y1), new(x2, y2), new(x1, y2)], height, style);
+        Assert.True(plan.Stack.Execute(cmd));
+        return cmd.ZoneId!;
+    }
+
+    public static IReadOnlyList<Hausplaner.Core.Geometry.RoomFloor> Floors(this Plan plan) =>
+        Hausplaner.Core.Geometry.FloorLayout.ComputeAll(
+            Hausplaner.Core.Geometry.RoomDetection.Detect(plan.Level), plan.Level, plan.Project.Settings);
+}
