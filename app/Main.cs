@@ -63,6 +63,7 @@ public partial class Main : Control
         _tools[ToolKind.Select] = select;
         _tools[ToolKind.Wall] = new WallTool(_view, _context);
         _tools[ToolKind.Room] = new RoomTool(_view, _context);
+        _tools[ToolKind.Zone] = new ZoneTool(_view, _context);
 
         _toolbar.ToolRequested += SetTool;
         _toolbar.UndoRequested += () => _context.Stack.Undo();
@@ -73,6 +74,7 @@ public partial class Main : Control
         _toolbar.ViewToggleRequested += ToggleView;
         _context.ModelChanged += OnModelChanged;
         _context.SelectionChanged += _view.QueueRedraw;
+        _context.SelectionChanged += UpdateStatus;
         _context.FileStateChanged += UpdateTitle;
         _context.ProjectReplaced += _view.FitToContent;
         _view.CursorMoved += UpdateStatus;
@@ -194,12 +196,15 @@ public partial class Main : Control
             case Key.R when !key.CtrlPressed && !key.Echo:
                 SetTool(ToolKind.Room);
                 break;
+            case Key.P when !key.CtrlPressed && !key.Echo:
+                SetTool(ToolKind.Zone);
+                break;
             case Key.Escape when !key.Echo:
                 if (!_tools[_activeTool].Cancel()) SetTool(ToolKind.Select);
                 _view.QueueRedraw();
                 UpdateStatus();
                 break;
-            case Key.Delete or Key.Backspace when _activeTool == ToolKind.Select && !key.Echo:
+            case Key.Delete or Key.Backspace when _activeTool is ToolKind.Select or ToolKind.Zone && !key.Echo:
                 _context.DeleteSelection();
                 break;
             default:

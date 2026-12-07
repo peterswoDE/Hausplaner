@@ -75,7 +75,8 @@ Eine RoomInfo entsteht erst, wenn der Nutzer einen Raum benennt; ihr Anker ist d
   So entsteht ein Podest auf dem Podest, ohne Sonderfälle.
 - Zonen dürfen Raumgrenzen überschreiten; im Mesh werden sie pro Raum gegen die Raumfläche geclippt
   (unter Wänden kein Boden).
-- `edgeStyle`: `steps` (Standard) oder `wall` (senkrechte Kante, z. B. Brüstung) oder `ramp` (später).
+- `edgeStyle`: `steps` (Standard) oder `wall` (senkrechte Kante, z. B. Brüstung) oder `ramp` (später; bis dahin wie `wall`).
+  Maßgeblich ist der `edgeStyle` der Zone, der die höhere Seite einer Kante gehört.
 
 ### Effektive Bodenhöhe
 
@@ -87,8 +88,16 @@ An jeder Kante, an der sich `h` ändert, entsteht eine Kante mit Höhendifferenz
 - `Δ ≤ maxRiser` (Einstellung, Standard 180 mm): eine senkrechte Stufenfläche.
 - `Δ > maxRiser` und `edgeStyle = steps`: `n = ceil(Δ / maxRiser)` gleich hohe Stufen, jede mit Auftritt
   `tread` (Standard 280 mm), immer **in die tiefere Fläche hineingebaut**.
-  Passt die Treppe dort nicht hin (Wand, andere Zone), meldet `Validation` eine Warnung und es wird eine senkrechte Kante erzeugt.
+  Die Stufenhöhen werden auf ganze mm gerundet (`+400` → 133/134/133). Die Auftritte liegen als Bänder
+  der Tiefe `k · tread` (k = 1 … n−1) entlang der Kante in der tieferen Fläche, Ecken auf Gehrung.
+  Passt die Treppe dort nicht hin (tiefere Fläche schmaler als `(n−1) · tread`), liefert `FloorLayout` eine
+  Warnung (`FloorWarning`, im Grundriss rot markiert) und es wird eine senkrechte Kante erzeugt.
 - `edgeStyle = wall`: immer eine senkrechte Fläche.
+- Liegt eine Fläche unter 0 direkt an einer Wand, bekommt sie dort eine Schürze bis 0 (sonst sähe man unter der Wand durch).
+
+Umsetzung: `Hausplaner.Core.Geometry.FloorLayout` liefert pro Raum `RoomFloor` mit Höhenflächen (`FloorRegion`,
+auch die erzeugten Auftritte mit `IsStep`), senkrechten Flächen (`Riser`, zeigen zur tieferen Seite) und Warnungen.
+Daraus zeichnet die App den Grundriss und der `LevelMesher` die 3D-Böden.
 
 ### Beispiele
 

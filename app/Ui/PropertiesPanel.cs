@@ -18,6 +18,9 @@ public partial class PropertiesPanel : PanelContainer
     private VBoxContainer _roomBox = null!;
     private LineEdit _roomName = null!;
     private PointD? _editedRoomPoint;
+    private VBoxContainer _zoneBox = null!;
+    private SpinBox _zoneHeight = null!;
+    private OptionButton _zoneEdge = null!;
     private bool _updating;
 
     public void Init(EditorContext context)
@@ -45,6 +48,23 @@ public partial class PropertiesPanel : PanelContainer
         _roomName.TextSubmitted += _ => { CommitRoomName(); _roomName.ReleaseFocus(); };
         _roomName.FocusExited += CommitRoomName;
         _roomBox.AddChild(_roomName);
+
+        _zoneBox = new VBoxContainer();
+        box.AddChild(_zoneBox);
+        _zoneBox.AddChild(new Label { Text = "Höhe über Fußboden" });
+        _zoneHeight = new SpinBox
+        {
+            MinValue = -EditorContext.MaxZoneHeight, MaxValue = EditorContext.MaxZoneHeight, Step = 10, Suffix = "mm",
+            TooltipText = "Auch per Mausrad über der Zone: ±10 mm, mit Shift ±100 mm",
+        };
+        _zoneHeight.ValueChanged += v => { if (!_updating) _context.SetSelectedZoneHeight((int)Math.Round(v)); };
+        _zoneBox.AddChild(_zoneHeight);
+        _zoneBox.AddChild(new Label { Text = "Kante" });
+        _zoneEdge = new OptionButton();
+        _zoneEdge.AddItem("Stufen", (int)EdgeStyle.Steps);
+        _zoneEdge.AddItem("Senkrechte Kante", (int)EdgeStyle.Wall);
+        _zoneEdge.ItemSelected += OnZoneEdgeSelected;
+        _zoneBox.AddChild(_zoneEdge);
 
         _info = new Label { AutowrapMode = TextServer.AutowrapMode.WordSmart };
         box.AddChild(_info);
@@ -83,6 +103,7 @@ public partial class PropertiesPanel : PanelContainer
         _updating = true;
         var level = _context.Level;
         _roomBox.Visible = false;
+        _zoneBox.Visible = false;
         _thicknessBox.Visible = true;
         _thicknessLabel.Text = "Wanddicke für neue Wände";
         _thickness.Value = _context.WallThickness;
@@ -100,6 +121,21 @@ public partial class PropertiesPanel : PanelContainer
         {
             _title.Text = "Knoten";
             _info.Text = $"X: {Format.Metres(node.X)}\nY: {Format.Metres(node.Y)}\nWände: {level.WallsAt(nodeId).Count()}";
+        }
+        else if (_context.SelectedZone is { } zone)
+        {
+            _title.Text = zone.HeightOffset >= 0 ? "Podest" : "Absenkung";
+            _zoneBox.Visible = true;
+            _thicknessBox.Visible = false;
+            _zoneHeight.Value = zone.HeightOffset;
+            _zoneEdge.Select(_zoneEdge.GetItemIndex((int)(zone.EdgeStyle == EdgeStyle.Wall ? EdgeStyle.Wall : EdgeStyle.Steps)));
+            var area = Math.Abs(Polygons.SignedArea(zone.Polygon.Select(p => p.ToPointD()).ToArray()));
+            var floors = _context.Floors;
+            var steps = floors.SelectMany(f => f.Regions).Where(r => r.ZoneId == zone.Id && r.IsStep).Select(r => r.Height).Distinct().Count();
+            var warnings = floors.SelectMany(f => f.Warnings).Where(w => w.ZoneId == zone.Id).Select(w => w.Message).Distinct();
+            _info.Text = $"Fläche: {Format.SquareMetres(area)}"
+                + (steps > 0 ? $"\n{steps + 1} Stufen" : "")
+                + string.Concat(warnings.Select(w => $"\n⚠ {w}"));
         }
         else if (_context.SelectedRoom is { } room)
         {
@@ -126,6 +162,13 @@ public partial class PropertiesPanel : PanelContainer
         var room = RoomDetection.RoomAt(_context.Rooms, point);
         if (room is null || (room.Info?.Name ?? "") == _roomName.Text.Trim()) return;
         _context.Execute(new SetRoomNameCommand(_context.Project, _context.LevelId, point, _roomName.Text));
+    }
+
+    private void OnZoneEdgeSelected(long index)
+    {
+        if (_updating || _context.SelectedZoneId is not { } id) return;
+        var style = (EdgeStyle)_zoneEdge.GetItemId((int)index);
+        _context.Execute(new SetFloorZoneCommand(_context.Project, _context.LevelId, id, edgeStyle: style));
     }
 
     private void OnThicknessChanged(double value)

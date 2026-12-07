@@ -17,6 +17,8 @@ public partial class FloorPlanView : Control
     public static readonly Color Accent = new("2f7de1");
     public static readonly Color Hover = new("e08a2f");
     public static readonly Color LabelText = new("2b2f36");
+    public static readonly Color StepLine = new("6b6258");
+    public static readonly Color Warning = new("d23c2c");
 
     /// <summary>Pastel room colours (docs/04-bedienkonzept.md → Optik).</summary>
     private static readonly Color[] RoomColors =
@@ -141,6 +143,13 @@ public partial class FloorPlanView : Control
     {
         switch (@event)
         {
+            case InputEventMouseButton { ButtonIndex: MouseButton.WheelUp or MouseButton.WheelDown, Pressed: true } wheel
+                when !wheel.CtrlPressed && Context.SelectedZone is { } zone
+                     && Polygons.Contains(zone.Polygon.Select(q => q.ToPointD()).ToArray(), ToWorld(wheel.Position)):
+                // Mouse wheel over the selected zone changes its height (docs/04-bedienkonzept.md → Werkzeug P).
+                var step = wheel.ShiftPressed ? 100 : 10;
+                Context.ChangeSelectedZoneHeight(wheel.ButtonIndex == MouseButton.WheelUp ? step : -step);
+                return true;
             case InputEventMouseButton { ButtonIndex: MouseButton.WheelUp or MouseButton.WheelDown, Pressed: true } wheel:
                 var factor = Math.Pow(1.15, wheel.Factor > 0 ? wheel.Factor : 1);
                 ZoomAt(wheel.Position, wheel.ButtonIndex == MouseButton.WheelUp ? factor : 1 / factor);
@@ -174,8 +183,11 @@ public partial class FloorPlanView : Control
         DrawRect(new Rect2(Vector2.Zero, Size), Background);
         DrawGrid();
         DrawRooms();
+        DrawSteps();
         DrawWalls();
+        DrawZoneLabels();
         DrawRoomLabels();
+        DrawWarnings();
         Tool?.Draw();
     }
 
@@ -211,12 +223,57 @@ public partial class FloorPlanView : Control
     private void DrawRooms()
     {
         var selected = Context.SelectedRoom;
-        foreach (var room in Context.Rooms)
+        foreach (var floor in Context.Floors)
         {
+            var room = floor.Room;
             var color = RoomColor(room);
-            FillTriangles(room.FloorTriangles, room == selected ? color.Lerp(Accent, 0.25f) : color);
+            if (room == selected) color = color.Lerp(Accent, 0.25f);
+            foreach (var region in floor.Regions) FillTriangles(region.Triangles, ShadeForHeight(color, region.Height));
             if (room == selected)
                 foreach (var path in room.Floor) OutlinePolygon(path, Accent, 2.5f);
+        }
+    }
+
+    /// <summary>Higher floors lighter, lower floors darker (docs/04-bedienkonzept.md → Rückmeldung).</summary>
+    private static Color ShadeForHeight(Color color, int heightMm)
+    {
+        if (heightMm == 0) return color;
+        var t = Math.Clamp(Math.Abs(heightMm) / 600f, 0.15f, 1f);
+        return heightMm > 0 ? color.Lerp(Colors.White, 0.75f * t) : color.Lerp(new Color("6d6252"), 0.55f * t);
+    }
+
+    /// <summary>Riser and step edges as lines; edges along walls (skirts) are hidden under the walls anyway.</summary>
+    private void DrawSteps()
+    {
+        foreach (var riser in Context.Floors.SelectMany(f => f.Risers))
+            DrawLine(ToScreen(riser.A), ToScreen(riser.B), StepLine, riser.High - riser.Low >= 100 ? 1.5f : 1f, true);
+    }
+
+    /// <summary>Height of each zone at its largest own region (not on a generated step).</summary>
+    private void DrawZoneLabels()
+    {
+        var regions = Context.Floors.SelectMany(f => f.Regions).Where(r => r.ZoneId is not null && !r.IsStep);
+        foreach (var group in regions.GroupBy(r => r.ZoneId))
+        {
+            var region = group.MaxBy(r => r.Area)!;
+            if (region.Area < 1) continue;
+            var p = ToScreen(Polygons.InteriorPoint(region.Paths));
+            var text = Format.Height(region.Height);
+            var selected = group.Key == Context.SelectedZoneId;
+            DrawLabel(p + new Vector2(0, -28), text, selected ? Accent : StepLine);
+        }
+    }
+
+    private void DrawWarnings()
+    {
+        foreach (var warning in Context.Floors.SelectMany(f => f.Warnings))
+        {
+            var p = ToScreen(warning.Location);
+            DrawCircle(p, 9, Warning);
+            const int size = 14;
+            var w = Font.GetStringSize("!", HorizontalAlignment.Left, -1, size).X;
+            DrawString(Font, p + new Vector2(-w / 2, Font.GetAscent(size) / 2 - 1), "!", HorizontalAlignment.Left, -1, size, Colors.White);
+            if (warning.ZoneId == Context.SelectedZoneId) DrawLabel(p + new Vector2(0, 24), warning.Message, Warning);
         }
     }
 
@@ -231,9 +288,12 @@ public partial class FloorPlanView : Control
 
     private void DrawRoomLabels()
     {
-        foreach (var room in Context.Rooms)
+        foreach (var floor in Context.Floors)
         {
-            var p = ToScreen(room.LabelPoint);
+            var room = floor.Room;
+            // Prefer the plain floor (height 0, no zone) so the label does not sit on a podest or pit.
+            var plain = floor.Regions.Where(r => r.ZoneId is null).MaxBy(r => r.Area);
+            var p = ToScreen(plain is not null && plain.Area > 0.25 * room.Area ? Polygons.InteriorPoint(plain.Paths) : room.LabelPoint);
             var area = Format.SquareMetres(room.Area);
             const int nameSize = 15, areaSize = 13;
             var nameWidth = Font.GetStringSize(room.DisplayName, HorizontalAlignment.Left, -1, nameSize).X;

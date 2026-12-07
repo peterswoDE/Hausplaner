@@ -36,11 +36,11 @@ Jeder Meilenstein endet mit etwas, das man anfassen kann. Abnahmekriterien müss
 **Abnahme:** Grundriss aus M2 erscheint korrekt in 3D, Änderungen in 2D sind nach Umschalten sofort sichtbar.
 
 ## M4 – Bodenzonen, Podeste, Stufen ⭐
-- [ ] FloorZone im Modell + Werkzeug P (Rechteck und Polygon)
-- [ ] Höhe per Mausrad/Panel, Farbcodierung in 2D
-- [ ] Effektive Höhe + Stufenkanten im Core (Tests: Podest, Sitzgrube, gestapelte Zonen, Zone über Raumgrenze)
-- [ ] Mehrstufige Übergänge mit maxRiser/tread, Warnung wenn kein Platz
-- [ ] Stufen und Podeste im 3D-Mesh
+- [x] FloorZone im Modell + Werkzeug P (Rechteck und Polygon)
+- [x] Höhe per Mausrad/Panel, Farbcodierung in 2D
+- [x] Effektive Höhe + Stufenkanten im Core (Tests: Podest, Sitzgrube, gestapelte Zonen, Zone über Raumgrenze)
+- [x] Mehrstufige Übergänge mit maxRiser/tread, Warnung wenn kein Platz
+- [x] Stufen und Podeste im 3D-Mesh
 
 **Abnahme:** Wohnzimmer mit +170-mm-Podest und −450-mm-Sitzgrube sieht in 3D richtig aus.
 

@@ -5,8 +5,9 @@ using Hausplaner.Core.Geometry;
 namespace Hausplaner.App.Editor2D;
 
 /// <summary>
-/// Select tool (V): click selects a node or wall, dragging moves it (one undo step per drag), Entf deletes.
-/// Dragged nodes snap to other nodes, walls and the grid; dragged walls move on the grid.
+/// Select tool (V): click selects a node, wall, floor zone or room (in that priority), dragging moves it
+/// (one undo step per drag), Entf deletes. Dragged nodes snap to other nodes, walls and the grid;
+/// dragged walls and zones move on the grid.
 /// </summary>
 public sealed class SelectTool(FloorPlanView view, EditorContext context) : ITool
 {
@@ -14,13 +15,16 @@ public sealed class SelectTool(FloorPlanView view, EditorContext context) : IToo
 
     private string? _hoverNodeId;
     private string? _hoverWallId;
+    private string? _hoverZoneId;
 
     private Drag? _drag;
     private ICommand? _dragCommand;
     private SnapResult? _dragSnap;
 
     public string Hint =>
-        "Auswählen: Klick wählt Knoten, Wand oder Raum · Ziehen verschiebt · Doppelklick auf Raum benennt · Entf löscht · Alt = feiner Fang";
+        context.SelectedZoneId is not null
+            ? "Bodenzone: Mausrad ändert die Höhe (±1 cm, Shift ±10 cm) · Ziehen verschiebt · Entf löscht"
+            : "Auswählen: Klick wählt Knoten, Wand, Bodenzone oder Raum · Ziehen verschiebt · Doppelklick auf Raum benennt · Entf löscht · Alt = feiner Fang";
 
     /// <summary>Raised on double click into a room: the UI focuses the room name field.</summary>
     public event Action? RoomNameEditRequested;
@@ -37,15 +41,23 @@ public sealed class SelectTool(FloorPlanView view, EditorContext context) : IToo
             case InputEventMouseButton { ButtonIndex: MouseButton.Left, Pressed: true } press:
                 UpdateHover(press.Position);
                 var world = view.ToWorld(press.Position);
-                var roomPoint = _hoverNodeId is null && _hoverWallId is null && RoomDetection.RoomAt(context.Rooms, world) is not null
+                var roomPoint = _hoverNodeId is null && _hoverWallId is null && _hoverZoneId is null
+                    && RoomDetection.RoomAt(context.Rooms, world) is not null
                     ? world
                     : (PointD?)null;
-                context.Select(_hoverNodeId, _hoverNodeId is null ? _hoverWallId : null, roomPoint);
-                if (press.DoubleClick && roomPoint is not null) RoomNameEditRequested?.Invoke();
+                context.Select(_hoverNodeId, _hoverNodeId is null ? _hoverWallId : null, roomPoint, _hoverZoneId);
+                if (press.DoubleClick && (roomPoint is not null || _hoverZoneId is not null))
+                {
+                    if (roomPoint is null) context.Select(null, null, world); // double click in a zone edits its room
+                    if (context.SelectedRoom is not null) RoomNameEditRequested?.Invoke();
+                    return true;
+                }
                 if (context.SelectedNodeId is { } nodeId)
                     _drag = new Drag(press.Position, [nodeId], IsWall: false, context.Level.GetNode(nodeId).Position);
                 else if (context.SelectedWallId is { } wallId && context.Level.FindWall(wallId) is { } wall)
                     _drag = new Drag(press.Position, [wall.A, wall.B], IsWall: true, default);
+                else if (context.SelectedZoneId is { } zoneId)
+                    _drag = new Drag(press.Position, [], IsWall: true, default) { ZoneId = zoneId };
                 return true;
 
             case InputEventMouseButton { ButtonIndex: MouseButton.Left, Pressed: false }:
@@ -62,6 +74,7 @@ public sealed class SelectTool(FloorPlanView view, EditorContext context) : IToo
         var p = view.ToWorld(screen);
         _hoverNodeId = HitTest.NodeAt(context.Level, p, view.PickToleranceMm)?.Id;
         _hoverWallId = _hoverNodeId is null ? HitTest.WallAt(context.Level, p, view.PickToleranceMm)?.Id : null;
+        _hoverZoneId = _hoverNodeId is null && _hoverWallId is null ? FloorLayout.ZoneAt(context.Level.FloorZones, p)?.Id : null;
     }
 
     private void DragTo(Vector2 screen)
@@ -85,7 +98,9 @@ public sealed class SelectTool(FloorPlanView view, EditorContext context) : IToo
             _dragSnap = snap;
         }
 
-        var command = new MoveNodesCommand(context.Project, context.LevelId, drag.NodeIds, delta);
+        ICommand command = drag.ZoneId is { } zone
+            ? new MoveFloorZoneCommand(context.Project, context.LevelId, zone, delta)
+            : new MoveNodesCommand(context.Project, context.LevelId, drag.NodeIds, delta);
         _dragCommand = context.Stack.Amend(_dragCommand, command) ? command : null;
     }
 
@@ -98,6 +113,16 @@ public sealed class SelectTool(FloorPlanView view, EditorContext context) : IToo
 
     public void Draw()
     {
+        foreach (var zone in context.Level.FloorZones)
+        {
+            var selected = zone.Id == context.SelectedZoneId;
+            if (!selected && (zone.Id != _hoverZoneId || _drag is not null)) continue;
+            var polygon = zone.Polygon.Select(q => q.ToPointD()).ToArray();
+            view.OutlinePolygon(polygon, selected ? FloorPlanView.Accent : FloorPlanView.Hover, selected ? 2.5f : 2);
+            if (selected)
+                foreach (var corner in polygon) view.DrawRect(new Rect2(view.ToScreen(corner) - new Vector2(3, 3), new Vector2(6, 6)), FloorPlanView.Accent);
+        }
+
         var outlines = context.Outlines.Walls;
         if (_drag is null && _hoverWallId is { } hw && hw != context.SelectedWallId && outlines.TryGetValue(hw, out var hoverPoly))
             view.OutlinePolygon(hoverPoly, FloorPlanView.Hover, 2);
@@ -146,7 +171,7 @@ public sealed class SelectTool(FloorPlanView view, EditorContext context) : IToo
             EndDrag();
             return true;
         }
-        if (context.SelectedNodeId is not null || context.SelectedWallId is not null)
+        if (context.SelectedNodeId is not null || context.SelectedWallId is not null || context.SelectedZoneId is not null)
         {
             context.ClearSelection();
             return true;
@@ -157,11 +182,14 @@ public sealed class SelectTool(FloorPlanView view, EditorContext context) : IToo
     public void Deactivate()
     {
         EndDrag();
-        _hoverNodeId = _hoverWallId = null;
+        _hoverNodeId = _hoverWallId = _hoverZoneId = null;
     }
 
     private sealed record Drag(Vector2 PressScreen, string[] NodeIds, bool IsWall, Point2 NodeStart)
     {
         public bool Started { get; set; }
+
+        /// <summary>Set when a floor zone is dragged instead of nodes.</summary>
+        public string? ZoneId { get; init; }
     }
 }

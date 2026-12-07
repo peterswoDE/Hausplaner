@@ -6,7 +6,11 @@
 - Materialien: `StandardMaterial3D`, wenige Presets (Putz weiß, Eiche, Fliese, Beton, Teppich).
   Schlüssel heute: `wall`, `wall_cut` (Wandoberkante, dunkel wie im Grundriss), `floor` (Standardboden),
   `oak`, `tile`, `concrete`, `carpet`; unbekannte Schlüssel fallen auf `floor` zurück (`app/View3D/Materials.cs`).
-- Umgesetzt in M3: Sonne mit Schatten, prozeduraler Himmel, SSAO, Bodenplatte, Orbit-Kamera. SDFGI/„Qualität“ folgt später.
+- Umgesetzt in M3: Sonne mit Schatten, prozeduraler Himmel, SSAO, Orbit-Kamera. SDFGI/„Qualität“ folgt später.
+- Gelände (M4): `GroundMesher` erzeugt eine große Fläche 10 mm unter dem untersten Geschoss, aus der der Hausgrundriss
+  (Wände + Räume) ausgeschnitten ist – sonst würde das Gelände abgesenkte Böden (Sitzgrube) verdecken. Material `ground`.
+- Böden (M4): pro Raum ein Mesh `{Geschoss}_{Raum}_Boden` mit allen Höhenflächen, Auftritten und Stufenflächen;
+  Zonen mit eigenem Material bekommen ein eigenes Mesh `{Geschoss}_{Raum}_Boden_{ZonenId}`.
 - Materialschlüssel kommen aus dem Core (`MeshData.MaterialKey`), die App ordnet sie Godot-Materialien zu.
 - „Dach ab“: Wände oberhalb einer Schnitthöhe ausblenden oder Geschosse darüber verstecken (Puppenhaus-Ansicht).
 

@@ -68,15 +68,6 @@ public partial class HouseView3D : SubViewportContainer
             DirectionalShadowMaxDistance = 80,
         });
 
-        var ground = new MeshInstance3D
-        {
-            Mesh = new PlaneMesh { Size = new Vector2(400, 400) },
-            Position = new Vector3(0, -0.01f, 0),
-            CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
-        };
-        ground.MaterialOverride = Materials.Get("ground");
-        _viewport.AddChild(ground);
-
         _house = new Node3D { Name = "Haus" };
         _viewport.AddChild(_house);
 
@@ -109,10 +100,21 @@ public partial class HouseView3D : SubViewportContainer
         {
             if (_levelNodes.Remove(level.Id, out var old)) old.QueueFree();
             var node = new Node3D { Name = level.Name.ValidateNodeName() };
-            var meshes = level.Id == _context.LevelId
-                ? LevelMesher.Build(level, _context.Outlines, _context.Rooms) // reuse the editor's caches
-                : LevelMesher.Build(level);
+            var current = level.Id == _context.LevelId; // reuse the editor's caches
+            var settings = _context.Project.Settings;
+            var meshes = current
+                ? LevelMesher.Build(level, settings, _context.Outlines, _context.Rooms, _context.Floors)
+                : LevelMesher.Build(level, settings);
             foreach (var mesh in meshes) node.AddChild(MeshConverter.ToInstance(mesh));
+            if (level == levels.MinBy(l => l.Elevation))
+            {
+                // Terrain with the house cut out, so sunken floors are not covered by the ground.
+                var ground = MeshConverter.ToInstance(current
+                    ? GroundMesher.Build(level, _context.Outlines, _context.Rooms)
+                    : GroundMesher.Build(level));
+                ground.CastShadow = GeometryInstance3D.ShadowCastingSetting.Off;
+                node.AddChild(ground);
+            }
             _house.AddChild(node);
             _levelNodes[level.Id] = node;
         }

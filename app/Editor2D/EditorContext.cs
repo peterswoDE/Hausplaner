@@ -9,6 +9,8 @@ public sealed class EditorContext
 {
     private WallFootprint? _outlines;
     private IReadOnlyList<Room>? _rooms;
+    private IReadOnlyList<RoomFloor>? _floors;
+    private ICommand? _heightCommand;
 
     public EditorContext(Project project)
     {
@@ -18,6 +20,7 @@ public sealed class EditorContext
         {
             _outlines = null;
             _rooms = null;
+            _floors = null;
             IsDirty = true;
             ValidateSelection();
             ModelChanged?.Invoke();
@@ -41,16 +44,26 @@ public sealed class EditorContext
     /// <summary>A point inside the selected room; rooms are derived, so the selection follows this point.</summary>
     public PointD? SelectedRoomPoint { get; private set; }
 
+    public string? SelectedZoneId { get; private set; }
+
+    public FloorZone? SelectedZone => SelectedZoneId is { } id ? Level.FloorZones.FirstOrDefault(z => z.Id == id) : null;
+
     public Room? SelectedRoom => SelectedRoomPoint is { } p ? RoomDetection.RoomAt(Rooms, p) : null;
 
     /// <summary>Thickness for new walls (mm).</summary>
     public int WallThickness { get; set; } = Wall.DefaultExteriorThickness;
+
+    /// <summary>Height offset for new floor zones (mm).</summary>
+    public int NewZoneHeight { get; set; } = 170;
 
     /// <summary>Cached wall footprints, recomputed after each model change.</summary>
     public WallFootprint Outlines => _outlines ??= WallOutlines.Compute(Level);
 
     /// <summary>Cached rooms, recomputed after each model change.</summary>
     public IReadOnlyList<Room> Rooms => _rooms ??= RoomDetection.Detect(Level, Outlines);
+
+    /// <summary>Cached floor layouts (heights, steps, warnings) per room.</summary>
+    public IReadOnlyList<RoomFloor> Floors => _floors ??= FloorLayout.ComputeAll(Rooms, Level, Project.Settings);
 
     public event Action? ModelChanged;
     public event Action? SelectionChanged;
@@ -80,12 +93,14 @@ public sealed class EditorContext
         FileStateChanged?.Invoke();
     }
 
-    public void Select(string? nodeId, string? wallId, PointD? roomPoint = null)
+    public void Select(string? nodeId, string? wallId, PointD? roomPoint = null, string? zoneId = null)
     {
-        if (SelectedNodeId == nodeId && SelectedWallId == wallId && SelectedRoomPoint == roomPoint) return;
+        if (SelectedNodeId == nodeId && SelectedWallId == wallId && SelectedRoomPoint == roomPoint && SelectedZoneId == zoneId) return;
         SelectedNodeId = nodeId;
         SelectedWallId = wallId;
         SelectedRoomPoint = roomPoint;
+        SelectedZoneId = zoneId;
+        _heightCommand = null;
         SelectionChanged?.Invoke();
     }
 
@@ -93,17 +108,43 @@ public sealed class EditorContext
 
     public void DeleteSelection()
     {
-        if (SelectedWallId is null && SelectedNodeId is null) return;
+        if (SelectedWallId is null && SelectedNodeId is null && SelectedZoneId is null) return;
         Execute(new DeleteElementsCommand(Project, LevelId,
             SelectedWallId is null ? [] : [SelectedWallId],
-            SelectedNodeId is null ? [] : [SelectedNodeId]));
+            SelectedNodeId is null ? [] : [SelectedNodeId],
+            SelectedZoneId is null ? [] : [SelectedZoneId]));
     }
+
+    /// <summary>
+    /// Changes the height of the selected zone by <paramref name="deltaMm"/> (mouse wheel, ±). Consecutive changes
+    /// of the same zone merge into one undo step.
+    /// </summary>
+    public void ChangeSelectedZoneHeight(int deltaMm)
+    {
+        if (SelectedZone is not { } zone) return;
+        var height = Math.Clamp(zone.HeightOffset + deltaMm, -MaxZoneHeight, MaxZoneHeight);
+        SetSelectedZoneHeight(height, merge: true);
+    }
+
+    public void SetSelectedZoneHeight(int heightMm, bool merge = false)
+    {
+        if (SelectedZone is not { } zone || zone.HeightOffset == heightMm) return;
+        var command = new SetFloorZoneCommand(Project, LevelId, zone.Id, heightOffset: heightMm);
+        var previous = merge ? _heightCommand : null;
+        _heightCommand = Stack.Amend(previous, command) ? command : null;
+        NewZoneHeight = heightMm;
+    }
+
+    public const int MaxZoneHeight = 3000;
 
     private void ValidateSelection()
     {
         var node = SelectedNodeId is not null && Level.FindNode(SelectedNodeId) is not null ? SelectedNodeId : null;
         var wall = SelectedWallId is not null && Level.FindWall(SelectedWallId) is not null ? SelectedWallId : null;
         var room = SelectedRoom is not null ? SelectedRoomPoint : null;
-        Select(node, wall, room);
+        var zone = SelectedZone is not null ? SelectedZoneId : null;
+        var heightCommand = _heightCommand;
+        Select(node, wall, room, zone);
+        _heightCommand = heightCommand; // a height change must not end the wheel merge
     }
 }

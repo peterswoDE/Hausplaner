@@ -10,12 +10,12 @@ Geschoss-Umschalter oben (EG / OG / +).
 
 | Taste | Werkzeug | Verhalten |
 |---|---|---|
-| V | Auswählen | Klick wählt Wand/Zone/Öffnung/Raum; Ziehen verschiebt; Entf löscht; Doppelklick in einen Raum → Name bearbeiten |
+| V | Auswählen | Klick wählt Knoten/Wand/Zone/Raum (in dieser Reihenfolge); Ziehen verschiebt (Zonen im Raster); Entf löscht; Doppelklick in einen Raum (auch auf einer Zone) → Name bearbeiten |
 | W | Wand | Klick-Klick-Klick zeichnet eine Wandkette; Doppelklick oder Esc beendet; Klick auf Startpunkt schließt |
 | R | Raum | Rechteck aufziehen (oder zwei Ecken klicken) → vier Wände; schließt an bestehende Wände an |
 | D | Tür | Klick auf Wand setzt Tür (Standard 885 × 2010 mm) |
 | F | Fenster | Klick auf Wand setzt Fenster (Standard 1010 × 1260 mm, Brüstung 900 mm) |
-| P | Podest/Bodenzone | Rechteck oder Polygon aufziehen; danach Höhe per Mausrad oder im Panel (+/− 10 mm, mit Shift 100 mm) |
+| P | Podest/Bodenzone | Rechteck aufziehen oder Eckpunkte klicken (schließen: erster Punkt, Doppelklick oder Enter; Rücktaste nimmt den letzten Punkt zurück). Neue Zonen starten mit der zuletzt gewählten Höhe (anfangs +170 mm) und sind danach ausgewählt. Höhe per Mausrad über der ausgewählten Zone (±10 mm, mit Shift ±100 mm; eine Raddrehfolge = ein Rückgängig-Schritt) oder im Panel, dort auch Kante: Stufen / senkrechte Kante |
 | M | Messen | Abstand zwischen zwei Punkten anzeigen |
 
 ## Rückmeldung beim Zeichnen
@@ -26,7 +26,9 @@ Geschoss-Umschalter oben (EG / OG / +).
 - Fang an: Raster, Knoten, Wandmitte, Verlängerungen bestehender Wände, 0/45/90°. Fangpunkt wird markiert.
 - **Alt** gedrückt halten: feiner Fang (10 mm) / Winkelfang aus.
 - Räume erscheinen sofort als Fläche mit Name und m², sobald sie geschlossen sind.
-- Bodenzonen werden nach Höhe eingefärbt (höher = heller), Stufenkanten als Linien angedeutet.
+- Bodenzonen werden nach Höhe eingefärbt (höher = heller, tiefer = dunkler), Stufenkanten als Linien angedeutet,
+  die Höhe steht als Etikett (`+17 cm`) in der Zone. Passen Stufen nicht, erscheint ein rotes Ausrufezeichen;
+  bei ausgewählter Zone steht die Meldung daneben und im Panel.
 
 ## Navigation
 
