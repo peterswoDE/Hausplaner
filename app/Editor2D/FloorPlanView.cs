@@ -42,6 +42,16 @@ public partial class FloorPlanView : Control
     private Vector2 _lastSize;
 
     public EditorContext Context { get; set; } = null!;
+
+    /// <summary>
+    /// Print rendering for the plan export: white paper, no grid, selection, warnings or tool overlay.
+    /// </summary>
+    public bool PrintMode { get; set; }
+
+    /// <summary>Factor for line widths, font sizes and symbol sizes (1 on screen, about 3 at 300 dpi).</summary>
+    public float Px { get; set; } = 1;
+
+    private Color Paper => PrintMode ? Colors.White : Background;
     public ITool? Tool { get; set; }
 
     /// <summary>Last cursor position in model coordinates, or null if the cursor is outside.</summary>
@@ -65,6 +75,7 @@ public partial class FloorPlanView : Control
 
     public override void _Notification(int what)
     {
+        if (PrintMode) return; // the export sets scale and origin itself
         if (what == NotificationResized && Size.X > 0)
         {
             if (!_originInitialised || _fitPending)
@@ -108,6 +119,15 @@ public partial class FloorPlanView : Control
         _scale = Math.Clamp(Math.Min(Size.X / (maxX - minX), Size.Y / (maxY - minY)), MinScale, MaxScale);
         var centre = new PointD((minX + maxX) / 2, (minY + maxY) / 2);
         _origin = Size / 2 - new Vector2((float)(centre.X * _scale), (float)(-centre.Y * _scale));
+        QueueRedraw();
+    }
+
+    /// <summary>Sets zoom (px per mm) and the screen position of the model origin directly (plan export).</summary>
+    public void SetView(double scale, Vector2 origin)
+    {
+        _scale = scale;
+        _origin = origin;
+        _originInitialised = true;
         QueueRedraw();
     }
 
@@ -183,8 +203,8 @@ public partial class FloorPlanView : Control
 
     public override void _Draw()
     {
-        DrawRect(new Rect2(Vector2.Zero, Size), Background);
-        DrawGrid();
+        DrawRect(new Rect2(Vector2.Zero, Size), Paper);
+        if (!PrintMode) DrawGrid();
         DrawRooms();
         DrawSteps();
         DrawLevelBelow();
@@ -193,9 +213,9 @@ public partial class FloorPlanView : Control
         foreach (var opening in Context.Level.Openings) DrawOpening(OpeningPlacement.Frame(Context.Level, opening), opening, WallFill);
         DrawZoneLabels();
         DrawRoomLabels();
-        DrawWarnings();
+        if (!PrintMode) DrawWarnings();
         DrawStairLabels();
-        Tool?.Draw();
+        if (!PrintMode) Tool?.Draw();
     }
 
     private void DrawGrid()
@@ -229,7 +249,7 @@ public partial class FloorPlanView : Control
 
     private void DrawRooms()
     {
-        var selected = Context.SelectedRoom;
+        var selected = PrintMode ? null : Context.SelectedRoom;
         foreach (var floor in Context.Floors)
         {
             var room = floor.Room;
@@ -253,7 +273,7 @@ public partial class FloorPlanView : Control
     private void DrawSteps()
     {
         foreach (var riser in Context.Floors.SelectMany(f => f.Risers))
-            DrawLine(ToScreen(riser.A), ToScreen(riser.B), StepLine, riser.High - riser.Low >= 100 ? 1.5f : 1f, true);
+            DrawLine(ToScreen(riser.A), ToScreen(riser.B), StepLine, (riser.High - riser.Low >= 100 ? 1.5f : 1f) * Px, true);
     }
 
     /// <summary>Height of each zone at its largest own region (not on a generated step).</summary>
@@ -266,8 +286,8 @@ public partial class FloorPlanView : Control
             if (region.Area < 1) continue;
             var p = ToScreen(Polygons.InteriorPoint(region.Paths));
             var text = Format.Height(region.Height);
-            var selected = group.Key == Context.SelectedZoneId;
-            DrawLabel(p + new Vector2(0, -28), text, selected ? Accent : StepLine);
+            var selected = !PrintMode && group.Key == Context.SelectedZoneId;
+            DrawLabel(p + new Vector2(0, -28 * Px), text, selected ? Accent : StepLine);
         }
     }
 
@@ -302,10 +322,10 @@ public partial class FloorPlanView : Control
             var plain = floor.Regions.Where(r => r.ZoneId is null).MaxBy(r => r.Area);
             var p = ToScreen(plain is not null && plain.Area > 0.25 * room.Area ? Polygons.InteriorPoint(plain.Paths) : room.LabelPoint);
             var area = Format.SquareMetres(room.Area);
-            const int nameSize = 15, areaSize = 13;
+            int nameSize = (int)Math.Round(15 * Px), areaSize = (int)Math.Round(13 * Px);
             var nameWidth = Font.GetStringSize(room.DisplayName, HorizontalAlignment.Left, -1, nameSize).X;
             var areaWidth = Font.GetStringSize(area, HorizontalAlignment.Left, -1, areaSize).X;
-            DrawString(Font, p + new Vector2(-nameWidth / 2, -2), room.DisplayName, HorizontalAlignment.Left, -1, nameSize, LabelText);
+            DrawString(Font, p + new Vector2(-nameWidth / 2, -2 * Px), room.DisplayName, HorizontalAlignment.Left, -1, nameSize, LabelText);
             DrawString(Font, p + new Vector2(-areaWidth / 2, Font.GetHeight(areaSize)), area, HorizontalAlignment.Left, -1, areaSize, LabelText with { A = 0.7f });
         }
     }
@@ -324,12 +344,13 @@ public partial class FloorPlanView : Control
     {
         if (Context.LevelBelowOutlines is not { } below) return;
         var ghost = WallFill with { A = 0.28f };
-        foreach (var polygon in below.Walls.Values.Concat(below.Hubs.Values)) OutlinePolygon(polygon, ghost, 1);
+        if (!PrintMode)
+            foreach (var polygon in below.Walls.Values.Concat(below.Hubs.Values)) OutlinePolygon(polygon, ghost, 1);
         foreach (var hole in Context.FloorHoles)
         {
-            FillPolygon(hole, Background);
+            FillPolygon(hole, Paper);
             var points = hole.Select(ToScreen).Append(ToScreen(hole[0])).ToArray();
-            for (var i = 0; i + 1 < points.Length; i++) DrawDashedLine(points[i], points[i + 1], StepLine, 1.5f, 6);
+            for (var i = 0; i + 1 < points.Length; i++) DrawDashedLine(points[i], points[i + 1], StepLine, 1.5f * Px, 6 * Px);
         }
         foreach (var hole in Context.FloorHoles)
             DrawLabel(ToScreen(Polygons.InteriorPoint([hole])), $"Treppe von {Context.LevelBelow!.Name}", StepLine);
@@ -343,10 +364,10 @@ public partial class FloorPlanView : Control
             foreach (var step in stair.Steps) OutlinePolygon(step.Polygon, StepLine, step.IsLanding ? 1.5f : 1);
             // Walking line with an arrow pointing up the stair.
             var line = stair.Stair.Path.Select(p => ToScreen(p)).ToArray();
-            DrawPolyline(line, LabelText, 1.5f, true);
-            DrawCircle(line[0], 3, LabelText);
+            DrawPolyline(line, LabelText, 1.5f * Px, true);
+            DrawCircle(line[0], 3 * Px, LabelText);
             var tip = line[^1];
-            var dir = (tip - line[^2]).Normalized();
+            var dir = (tip - line[^2]).Normalized() * Px;
             DrawColoredPolygon([tip, tip - dir * 12 + dir.Orthogonal() * 6, tip - dir * 12 - dir.Orthogonal() * 6], LabelText);
         }
     }
@@ -357,8 +378,8 @@ public partial class FloorPlanView : Control
         {
             var mid = stair.Stair.Path[0].ToPointD() + (stair.Stair.Path[1] - stair.Stair.Path[0]).ToPointD() * 0.5;
             var text = $"{stair.Risers} × {stair.RiserHeight:0} mm";
-            var selected = stair.Stair.Id == Context.SelectedStairId;
-            DrawLabel(ToScreen(mid) + new Vector2(0, -16), text, stair.Warning is not null ? Warning : selected ? Accent : StepLine);
+            var selected = !PrintMode && stair.Stair.Id == Context.SelectedStairId;
+            DrawLabel(ToScreen(mid) + new Vector2(0, -16 * Px), text, stair.Warning is not null && !PrintMode ? Warning : selected ? Accent : StepLine);
             if (stair.Warning is not null && selected) DrawLabel(ToScreen(mid) + new Vector2(0, 12), stair.Warning, Warning);
         }
     }
@@ -378,16 +399,16 @@ public partial class FloorPlanView : Control
     public void DrawOpening(OpeningFrame f, Opening o, Color line, Color? gap = null)
     {
         var (h, t) = (f.HalfWidth, f.Thickness / 2);
-        FillPolygon([f.At(-h, -t), f.At(h, -t), f.At(h, t), f.At(-h, t)], gap ?? Background);
-        var width = 1.5f;
+        FillPolygon([f.At(-h, -t), f.At(h, -t), f.At(h, t), f.At(-h, t)], gap ?? Paper);
+        var width = 1.5f * Px;
         DrawLine(ToScreen(f.At(-h, -t)), ToScreen(f.At(-h, t)), line, width, true);
         DrawLine(ToScreen(f.At(h, -t)), ToScreen(f.At(h, t)), line, width, true);
         switch (o.Kind)
         {
             case OpeningKind.Window:
-                DrawLine(ToScreen(f.At(-h, -t)), ToScreen(f.At(h, -t)), line, 1, true);
-                DrawLine(ToScreen(f.At(-h, t)), ToScreen(f.At(h, t)), line, 1, true);
-                DrawLine(ToScreen(f.At(-h, 0)), ToScreen(f.At(h, 0)), line, 1, true);
+                DrawLine(ToScreen(f.At(-h, -t)), ToScreen(f.At(h, -t)), line, Px, true);
+                DrawLine(ToScreen(f.At(-h, t)), ToScreen(f.At(h, t)), line, Px, true);
+                DrawLine(ToScreen(f.At(-h, 0)), ToScreen(f.At(h, 0)), line, Px, true);
                 break;
             case OpeningKind.Door:
             {
@@ -396,15 +417,15 @@ public partial class FloorPlanView : Control
                 var hinge = ToScreen(f.At(hu, side * t));
                 var tip = ToScreen(f.At(hu, side * (t + 2 * h)));
                 var other = ToScreen(f.At(-hu, side * t));
-                DrawLine(hinge, tip, line, 2, true);
+                DrawLine(hinge, tip, line, 2 * Px, true);
                 var a0 = (tip - hinge).Angle();
                 var a1 = (other - hinge).Angle();
                 var delta = Mathf.Wrap(a1 - a0, -Mathf.Pi, Mathf.Pi);
-                DrawArc(hinge, hinge.DistanceTo(tip), a0, a0 + delta, 24, line with { A = 0.7f }, 1, true);
+                DrawArc(hinge, hinge.DistanceTo(tip), a0, a0 + delta, 24, line with { A = 0.7f }, Px, true);
                 break;
             }
             default:
-                DrawDashedLine(ToScreen(f.At(-h, 0)), ToScreen(f.At(h, 0)), line with { A = 0.6f }, 1, 5);
+                DrawDashedLine(ToScreen(f.At(-h, 0)), ToScreen(f.At(h, 0)), line with { A = 0.6f }, Px, 5 * Px);
                 break;
         }
     }
@@ -419,16 +440,17 @@ public partial class FloorPlanView : Control
     public void OutlinePolygon(IReadOnlyList<PointD> polygon, Color color, float width = 2)
     {
         var points = polygon.Select(ToScreen).Append(ToScreen(polygon[0])).ToArray();
-        DrawPolyline(points, color, width, true);
+        DrawPolyline(points, color, width * Px, true);
     }
 
     public void DrawLabel(Vector2 center, string text, Color color)
     {
-        const int size = 14;
+        var size = (int)Math.Round(14 * Px);
         var textSize = Font.GetStringSize(text, HorizontalAlignment.Left, -1, size);
-        var rect = new Rect2(center - textSize / 2 - new Vector2(4, 2), textSize + new Vector2(8, 4));
+        var pad = new Vector2(4, 2) * Px;
+        var rect = new Rect2(center - textSize / 2 - pad, textSize + 2 * pad);
         DrawRect(rect, new Color(1, 1, 1, 0.9f));
-        DrawString(Font, new Vector2(rect.Position.X + 4, rect.Position.Y + 2 + Font.GetAscent(size)), text,
+        DrawString(Font, new Vector2(rect.Position.X + pad.X, rect.Position.Y + pad.Y + Font.GetAscent(size)), text,
             HorizontalAlignment.Left, -1, size, color);
     }
 

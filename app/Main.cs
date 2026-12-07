@@ -1,5 +1,6 @@
 using Godot;
 using Hausplaner.App.Editor2D;
+using Hausplaner.App.Export;
 using Hausplaner.App.Persistence;
 using Hausplaner.App.Ui;
 using Hausplaner.App.View3D;
@@ -18,6 +19,7 @@ public partial class Main : Control
     private LevelBar _levelBar = null!;
     private PropertiesPanel _panel = null!;
     private ProjectFiles _files = null!;
+    private Exporter _exporter = null!;
     private Label _status = null!;
     private readonly Dictionary<ToolKind, ITool> _tools = new();
     private ToolKind _activeTool;
@@ -63,6 +65,10 @@ public partial class Main : Control
         _files.Init(_context);
         AddChild(_files);
 
+        _exporter = new Exporter();
+        _exporter.Init(_context, _view3D);
+        AddChild(_exporter);
+
         var select = new SelectTool(_view, _context);
         select.RoomNameEditRequested += _panel.FocusRoomName;
         _tools[ToolKind.Select] = select;
@@ -80,6 +86,7 @@ public partial class Main : Control
         _toolbar.OpenRequested += _files.Open;
         _toolbar.SaveRequested += _files.Save;
         _toolbar.ViewToggleRequested += ToggleView;
+        _toolbar.ExportRequested += _exporter.Start;
         _context.ModelChanged += OnModelChanged;
         _context.SelectionChanged += _view.QueueRedraw;
         _context.SelectionChanged += UpdateStatus;

@@ -54,10 +54,10 @@ Jeder Meilenstein endet mit etwas, das man anfassen kann. Abnahmekriterien müss
 - [x] 3D: alle Geschosse, oberes optional ausblenden („Dach ab“)
 
 ## M7 – Export und Renderings
-- [ ] Grundriss als PNG/PDF
-- [ ] 3D als glTF (.glb) für Blender
-- [ ] Screenshot in hoher Auflösung aus der 3D-Ansicht
-- [ ] Optional: Tiefenbild + Screenshot für KI-Renderings exportieren (siehe `06-rendering.md`)
+- [x] Grundriss als PNG/PDF
+- [x] 3D als glTF (.glb) für Blender
+- [x] Screenshot in hoher Auflösung aus der 3D-Ansicht
+- [x] Optional: Tiefenbild + Screenshot für KI-Renderings exportieren (siehe `06-rendering.md`)
 
 ## Später / Ideen
 - Möbel (Bibliothek einfacher Modelle, Drag & Drop)

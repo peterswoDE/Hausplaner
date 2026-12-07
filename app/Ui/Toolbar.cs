@@ -1,4 +1,5 @@
 using Godot;
+using Hausplaner.App.Export;
 
 namespace Hausplaner.App.Ui;
 
@@ -19,6 +20,7 @@ public partial class Toolbar : PanelContainer
     public event Action? OpenRequested;
     public event Action? SaveRequested;
     public event Action? ViewToggleRequested;
+    public event Action<ExportKind>? ExportRequested;
 
     public override void _Ready()
     {
@@ -31,6 +33,7 @@ public partial class Toolbar : PanelContainer
         box.AddChild(Action("Neu", "Strg+N", () => NewRequested?.Invoke()));
         box.AddChild(Action("Öffnen …", "Strg+O", () => OpenRequested?.Invoke()));
         box.AddChild(Action("Speichern", "Strg+S (Strg+Umschalt+S: unter neuem Namen)", () => SaveRequested?.Invoke()));
+        box.AddChild(ExportMenu());
 
         box.AddChild(new HSeparator());
         box.AddChild(new Label { Text = "Werkzeuge" });
@@ -53,6 +56,27 @@ public partial class Toolbar : PanelContainer
         box.AddChild(_undo);
         _redo = Action("Wiederholen", "Strg+Y", () => RedoRequested?.Invoke());
         box.AddChild(_redo);
+    }
+
+    private MenuButton ExportMenu()
+    {
+        var menu = new MenuButton
+        {
+            Text = "Exportieren …",
+            TooltipText = "Grundriss, 3D-Modell oder Bilder exportieren",
+            FocusMode = FocusModeEnum.None,
+            Alignment = HorizontalAlignment.Left,
+            Flat = false,
+        };
+        var popup = menu.GetPopup();
+        popup.AddItem("Grundriss als PDF …", (int)ExportKind.PlanPdf);
+        popup.AddItem("Grundriss als PNG …", (int)ExportKind.PlanPng);
+        popup.AddSeparator();
+        popup.AddItem("3D-Modell für Blender (.glb) …", (int)ExportKind.Gltf);
+        popup.AddItem("3D-Ansicht als Bild (4K) …", (int)ExportKind.Screenshot);
+        popup.AddItem("Bild + Tiefenbild für KI-Renderings …", (int)ExportKind.AiPackage);
+        popup.IdPressed += id => ExportRequested?.Invoke((ExportKind)id);
+        return menu;
     }
 
     public void SetActiveTool(ToolKind tool) => _toolButtons[tool].SetPressedNoSignal(true);

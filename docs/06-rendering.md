@@ -23,8 +23,18 @@
   über seinem Umriss, von Wandoberkante bis 5 mm unter den Fußboden darüber, mit den Treppen ausgeschnitten.
   Treppen sind massiv: jede Stufe ein Block vom Fußboden bis zu ihrer Höhe, `{Geschoss}_Treppe_{id}` (Material `stair`).
 
+## Grundriss-Export (M7)
+- Aktives Geschoss als Blatt **DIN A4** (hoch oder quer) mit **300 dpi**, im größten passenden Maßstab
+  1:50, 1:100, 1:200, 1:500 … (`Core.Export.PlanPage`). Fußzeile: Titel (Datei – Geschoss), Datum, Maßstab, Maßstabsleiste.
+- Gezeichnet von `FloorPlanView` im Druckmodus (weißes Papier, ohne Raster, Auswahl, Warnungen und Geschoss darunter;
+  Linien und Schrift ×300/96) in einem unsichtbaren `SubViewport`.
+- PNG: das Blatt als Bild. PDF: eine Seite mit dem Blatt als Bild in Originalgröße (`Core.Export.PdfWriter`,
+  selbst geschrieben, Godot kann kein PDF) – bei 100 % gedruckt stimmt der Maßstab.
+- Vereinfachung: kein Vektor-PDF, nur ein Geschoss pro Datei, keine Bemaßungsketten.
+
 ## Stufe 2 – Export für Blender
-- Godot `GLTFDocument` + `GLTFState`: aktuelle 3D-Szene als `.glb` speichern.
+- Godot `GLTFDocument` + `GLTFState`: alle Geschosse und das Gelände als `.glb` (umgesetzt in M7, „Dach ab“ wird ignoriert).
+  Materialien heißen wie ihre Schlüssel (`wall`, `oak`, `glass` …).
 - Ein Mesh pro Raum/Element mit sprechenden Namen (`EG_Wohnzimmer_Boden`, `EG_Wand_w12`), Materialien mit Preset-Namen,
   damit man sie in Blender schnell ersetzen kann.
 - Maßstab 1 Einheit = 1 Meter, Y-up (Blender konvertiert beim Import).
@@ -33,5 +43,12 @@
 Idee: Aus der 3D-Ansicht Bild + Tiefenkarte (+ evtl. Kantenbild) exportieren und mit einem Bildmodell
 (z. B. lokal über ComfyUI mit ControlNet Depth) zu einem fotorealistischen Bild machen lassen.
 - Export: Farbbild, Tiefenbild (normalisiert, 16 bit PNG), Kamera-Parameter als JSON.
+- Umgesetzt (M7): `name.png` (1920 px breit, aktuelle Kamera), `name_tiefe.png` und `name_kamera.json`.
+  Tiefe = Abstand zur Kamera, linear: nächste Fläche weiß, hinterste Hausecke schwarz; Himmel und weiter entferntes
+  Gelände ebenfalls schwarz. Ermittelt per Vollbild-Quad, das den Tiefenpuffer in einen Float-Puffer schreibt
+  (`HouseView3D.RenderDistances`), normalisiert und geschrieben im Core (`DepthMap`, `PngWriter`, eigener 16-bit-Encoder).
+  Glas ist für die Tiefe durchsichtig. Kamera-JSON: `position`, `target`, `fovYDegrees` (vertikal), `width`, `height`,
+  `depthNear`, `depthFar` in Metern, Y oben.
+- 3D-Ansicht als Bild: gleiche Kamera, 3840 px breit, Seitenverhältnis der Ansicht, 4× MSAA.
 - Die eigentliche KI-Anbindung ist **nicht** Teil des Kerns; zunächst nur Export der Eingabebilder.
 - Später denkbar: Plugin-Schnittstelle, die die Bilder an einen lokalen Dienst schickt und das Ergebnis anzeigt.

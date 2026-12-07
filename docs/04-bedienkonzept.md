@@ -48,6 +48,9 @@ Tragende Wände sind dunkel, nicht tragende heller; umschaltbar im Panel („Tra
 - Strg+N neu, Strg+O öffnen, Strg+S speichern, Strg+Umschalt+S unter neuem Namen. Autosave alle 2 Minuten
   (nur bei Änderungen) in `%APPDATA%/Hausplaner/autosave/<Dateiname>.hausplan`. Vor Neu/Öffnen/Beenden mit
   ungespeicherten Änderungen kommt eine Rückfrage. Eine `.hausplan`-Datei als Startargument wird direkt geöffnet.
+- **Exportieren …** (Werkzeugleiste unter „Datei“, siehe `06-rendering.md`): Grundriss des aktiven Geschosses
+  als PDF oder PNG, 3D-Modell als `.glb`, 3D-Ansicht als Bild (3840 px breit), Bild + Tiefenbild + Kamera für
+  KI-Renderings. Nach dem Export zeigt ein Hinweis den Pfad, mit „Im Ordner zeigen“.
 - Esc bricht das laufende Werkzeug ab, zweites Esc wechselt zu Auswählen.
 - Keine modalen Dialoge beim Zeichnen. Einstellungen nur im Eigenschaften-Panel.
 

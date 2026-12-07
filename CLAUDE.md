@@ -47,7 +47,7 @@ müssen zur installierten Godot-Version passen. Bei Abweichung **diese beiden St
 
 - Code, Bezeichner und Commit-Messages auf **Englisch**; Doku und UI-Texte auf **Deutsch**.
 - File-scoped namespaces, `Nullable` aktiviert, Warnungen ernst nehmen.
-- Namespaces: `Hausplaner.Core.Model`, `.Geometry`, `.Commands`, `.Serialization`, `.Meshing`;
+- Namespaces: `Hausplaner.Core.Model`, `.Geometry`, `.Commands`, `.Serialization`, `.Meshing`, `.Export`;
   im App-Teil `Hausplaner.App.Editor2D`, `.View3D`, `.Ui`, `.Export`.
 - Kleine, fokussierte Commits. Nach jedem Meilenstein: Checkboxen in `docs/05-roadmap.md` abhaken.
 

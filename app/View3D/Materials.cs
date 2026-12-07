@@ -29,7 +29,8 @@ public static class Materials
     {
         if (Cache.TryGetValue(key, out var cached)) return cached;
         var (color, roughness) = Presets.TryGetValue(key, out var preset) ? preset : Presets[MaterialKeys.Floor];
-        var material = new StandardMaterial3D { AlbedoColor = new Color(color), Roughness = roughness };
+        // Named after the key, so materials are easy to find and replace after a glTF export (Blender).
+        var material = new StandardMaterial3D { ResourceName = key, AlbedoColor = new Color(color), Roughness = roughness };
         if (key == MaterialKeys.Glass)
         {
             material.Transparency = BaseMaterial3D.TransparencyEnum.Alpha;
