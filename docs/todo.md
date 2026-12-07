@@ -23,8 +23,8 @@ in `05-roadmap.md`.
 - [x] **Wände fixieren:** Wände als „fix“ markieren, damit sie nicht versehentlich verschoben werden.
 - [x] **Wände in Achsrichtung verschieben:** Wand nur senkrecht zu sich selbst (bzw. nur in X oder Y) verschieben,
       ohne dass sie verkippt.
-- [ ] **Winkel zwischen Wänden einstellen:** Winkel einer Wand zur Nachbarwand im Panel eingeben.
-- [ ] **Starre Linie:** Werkzeug, um zwei getrennte Wände auf eine gemeinsame Flucht zu bringen (keine
+- [x] **Winkel zwischen Wänden einstellen:** Winkel einer Wand zur Nachbarwand im Panel eingeben.
+- [x] **Starre Linie:** (als Werkzeug „Fluchten“, K) Werkzeug, um zwei getrennte Wände auf eine gemeinsame Flucht zu bringen (keine
       Versätze/Knicke).
 
 ## Neue Funktionen

@@ -84,6 +84,7 @@ public partial class Main : Control
         _tools[ToolKind.Roof] = new RoofTool(_view, _context);
         _tools[ToolKind.Furniture] = furnitureTool;
         _tools[ToolKind.Measure] = new MeasureTool(_view, _context);
+        _tools[ToolKind.Align] = new AlignTool(_view, _context);
         _view.DropHover = (at, type) =>
         {
             if (!type.StartsWith(Furniture.ImportedPrefix, StringComparison.Ordinal) && FurnitureCatalog.Find(type) is null) return false;
@@ -257,6 +258,9 @@ public partial class Main : Control
                 break;
             case Key.L when !key.CtrlPressed && !key.Echo && !Is3D:
                 SetTool(ToolKind.Measure);
+                break;
+            case Key.K when !key.CtrlPressed && !key.Echo && !Is3D:
+                SetTool(ToolKind.Align);
                 break;
             case Key.Pageup or Key.Pagedown when !key.Echo:
                 SwitchLevel(key.Keycode == Key.Pageup ? 1 : -1);

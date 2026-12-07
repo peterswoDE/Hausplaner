@@ -32,6 +32,8 @@ public partial class PropertiesPanel : PanelContainer
     private CheckBox _loadBearing = null!;
     private CheckBox _toRoof = null!;
     private CheckBox _locked = null!;
+    private Label _wallAngleLabel = null!;
+    private SpinBox _wallAngle = null!;
     private VBoxContainer _roofBox = null!;
     private OptionButton _roofKind = null!;
     private Label _roofPitchLabel = null!;
@@ -238,6 +240,15 @@ public partial class PropertiesPanel : PanelContainer
                 _context.Execute(new SetWallLockedCommand(_context.Project, _context.LevelId, [id], on));
         };
         _thicknessBox.AddChild(_locked);
+        _wallAngleLabel = new Label();
+        _thicknessBox.AddChild(_wallAngleLabel);
+        _wallAngle = new SpinBox
+        {
+            MinValue = 0, MaxValue = 360, Step = 0.5, Suffix = "°", AllowGreater = false,
+            TooltipText = "Die Wand dreht sich um den Knoten an der Nachbarwand; ihre Länge bleibt, Wände am anderen Ende gehen mit.",
+        };
+        _wallAngle.ValueChanged += OnWallAngleChanged;
+        _thicknessBox.AddChild(_wallAngle);
 
         _roofBox = new VBoxContainer();
         box.AddChild(_roofBox);
@@ -513,6 +524,29 @@ public partial class PropertiesPanel : PanelContainer
         _openingFormat.Select(selected >= 0 ? selected : formats.Length);
     }
 
+    /// <summary>
+    /// The node a wall turns around when its angle is edited: one where exactly one other wall joins (that wall is the
+    /// reference for the angle); otherwise node A with an absolute direction.
+    /// </summary>
+    private (string Pivot, Wall? Neighbour) WallAnglePivot(Wall wall)
+    {
+        var level = _context.Level;
+        foreach (var node in new[] { wall.A, wall.B })
+        {
+            var others = level.WallsAt(node).Where(w => w.Id != wall.Id).ToList();
+            if (others.Count == 1) return (node, others[0]);
+        }
+        return (wall.A, null);
+    }
+
+    private void OnWallAngleChanged(double value)
+    {
+        if (_updating || _context.SelectedWallId is not { } id || _context.Level.FindWall(id) is not { } wall) return;
+        var (pivot, neighbour) = WallAnglePivot(wall);
+        var direction = neighbour is null ? value : SetWallDirectionCommand.Direction(_context.Level, neighbour, pivot) + value;
+        if (!_context.Stack.Execute(new SetWallDirectionCommand(_context.Project, _context.LevelId, id, pivot, direction))) Refresh();
+    }
+
     private void OnLoadBearingToggled(bool on)
     {
         if (_updating) return;
@@ -563,6 +597,7 @@ public partial class PropertiesPanel : PanelContainer
         _libraryBox.Visible = false;
         _toRoof.Visible = false;
         _locked.Visible = false;
+        _wallAngleLabel.Visible = _wallAngle.Visible = false;
         _thicknessBox.Visible = false;
         _thicknessLabel.Text = "Wanddicke für neue Wände";
         _thickness.Value = _context.WallThickness;
@@ -588,6 +623,20 @@ public partial class PropertiesPanel : PanelContainer
             _toRoof.ButtonPressed = wall.ToRoof;
             _locked.Visible = true;
             _locked.ButtonPressed = wall.Locked;
+            _wallAngleLabel.Visible = _wallAngle.Visible = true;
+            var (pivot, neighbour) = WallAnglePivot(wall);
+            var direction = SetWallDirectionCommand.Direction(level, wall, pivot);
+            if (neighbour is not null)
+            {
+                _wallAngleLabel.Text = "Winkel zur Nachbarwand";
+                var reference = SetWallDirectionCommand.Direction(level, neighbour, pivot);
+                _wallAngle.Value = Math.Round(((direction - reference) % 360 + 360) % 360 * 2) / 2;
+            }
+            else
+            {
+                _wallAngleLabel.Text = "Richtung (0° = nach rechts)";
+                _wallAngle.Value = Math.Round(direction * 2) / 2;
+            }
             if (wall.ToRoof && _context.Roofs.Count == 0) _info.Text += "\nBis unters Dach wirkt erst unter einem Dach (Werkzeug A).";
         }
         else if (_context.SelectedFurniture is { } furniture)
@@ -753,6 +802,10 @@ public partial class PropertiesPanel : PanelContainer
                 _roofPitchLabel.Visible = _roofPitch.Visible = c.NewRoofKind != RoofKind.Flat;
                 _roofPitch.Value = c.NewRoofPitch;
                 _roofExtras.Visible = false;
+                break;
+            case ToolKind.Align:
+                _title.Text = "Fluchten";
+                _info.Text = "Erst die Bezugswand anklicken, dann jede Wand, die auf deren Linie liegen soll. Ihre Endpunkte rücken senkrecht auf die Linie; angeschlossene Wände gehen mit.";
                 break;
             case ToolKind.Measure:
                 _title.Text = "Messen";
