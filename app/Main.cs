@@ -83,6 +83,7 @@ public partial class Main : Control
         _tools[ToolKind.Stair] = new StairTool(_view, _context);
         _tools[ToolKind.Roof] = new RoofTool(_view, _context);
         _tools[ToolKind.Furniture] = furnitureTool;
+        _tools[ToolKind.Pipe] = new PipeTool(_view, _context);
         _tools[ToolKind.Measure] = new MeasureTool(_view, _context);
         _tools[ToolKind.Align] = new AlignTool(_view, _context);
         _view.DropHover = (at, type) =>
@@ -255,6 +256,9 @@ public partial class Main : Control
                 break;
             case Key.M when !key.CtrlPressed && !key.Echo:
                 SetTool(ToolKind.Furniture);
+                break;
+            case Key.I when !key.CtrlPressed && !key.Echo && !Is3D:
+                SetTool(ToolKind.Pipe);
                 break;
             case Key.L when !key.CtrlPressed && !key.Echo && !Is3D:
                 SetTool(ToolKind.Measure);

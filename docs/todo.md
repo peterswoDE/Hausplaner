@@ -34,5 +34,5 @@ in `05-roadmap.md`.
 - [x] **Keller:** Geschoss unterhalb des Erdgeschosses anlegen (Elevation < 0, im Gelände).
 - [x] **Freitragende Treppen:** Treppen ohne Unterbau (Stufen an der Wand / schwebend), damit man mehrere
       übereinander bauen kann.
-- [ ] **Leitungen:** Leitungen (z. B. Abwasser) markieren; sie werden im Geschoss darüber angedeutet, um
+- [x] **Leitungen:** Leitungen (z. B. Abwasser) markieren; sie werden im Geschoss darüber angedeutet, um
       Wasserwege zu planen.

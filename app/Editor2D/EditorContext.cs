@@ -71,6 +71,13 @@ public sealed class EditorContext
 
     public Furniture? SelectedFurniture => SelectedFurnitureId is { } id ? Level.FindFurniture(id) : null;
 
+    public string? SelectedPipeId { get; private set; }
+
+    public Pipe? SelectedPipe => SelectedPipeId is { } id ? Level.FindPipe(id) : null;
+
+    /// <summary>Kind of pipe the pipe tool draws.</summary>
+    public PipeKind NewPipeKind { get; set; } = PipeKind.Wastewater;
+
     public RoofGeometry? SelectedRoof => SelectedRoofId is { } id ? Roofs.FirstOrDefault(r => r.Roof.Id == id) : null;
 
     /// <summary>Form and pitch for new roofs: the last ones created or edited.</summary>
@@ -199,13 +206,14 @@ public sealed class EditorContext
     }
 
     public void Select(string? nodeId, string? wallId, PointD? roomPoint = null, string? zoneId = null, string? openingId = null,
-        string? stairId = null, string? roofId = null, string? furnitureId = null)
+        string? stairId = null, string? roofId = null, string? furnitureId = null, string? pipeId = null)
     {
         if (SelectedNodeId == nodeId && SelectedWallId == wallId && SelectedRoomPoint == roomPoint && SelectedZoneId == zoneId
             && SelectedOpeningId == openingId && SelectedStairId == stairId && SelectedRoofId == roofId
-            && SelectedFurnitureId == furnitureId) return;
+            && SelectedFurnitureId == furnitureId && SelectedPipeId == pipeId) return;
         SelectedRoofId = roofId;
         SelectedFurnitureId = furnitureId;
+        SelectedPipeId = pipeId;
         SelectedOpeningId = openingId;
         SelectedStairId = stairId;
         SelectedNodeId = nodeId;
@@ -221,7 +229,7 @@ public sealed class EditorContext
     public void DeleteSelection()
     {
         if (SelectedWallId is null && SelectedNodeId is null && SelectedZoneId is null && SelectedOpeningId is null
-            && SelectedStairId is null && SelectedRoofId is null && SelectedFurnitureId is null) return;
+            && SelectedStairId is null && SelectedRoofId is null && SelectedFurnitureId is null && SelectedPipeId is null) return;
         Execute(new DeleteElementsCommand(Project, LevelId,
             SelectedWallId is null ? [] : [SelectedWallId],
             SelectedNodeId is null ? [] : [SelectedNodeId],
@@ -229,7 +237,8 @@ public sealed class EditorContext
             SelectedOpeningId is null ? [] : [SelectedOpeningId],
             SelectedStairId is null ? [] : [SelectedStairId],
             SelectedRoofId is null ? [] : [SelectedRoofId],
-            SelectedFurnitureId is null ? [] : [SelectedFurnitureId]));
+            SelectedFurnitureId is null ? [] : [SelectedFurnitureId],
+            SelectedPipeId is null ? [] : [SelectedPipeId]));
     }
 
     /// <summary>
@@ -276,8 +285,9 @@ public sealed class EditorContext
         var stair = SelectedStair is not null ? SelectedStairId : null;
         var roof = SelectedRoofId is not null && Level.FindRoof(SelectedRoofId) is not null ? SelectedRoofId : null;
         var furniture = SelectedFurniture is not null ? SelectedFurnitureId : null;
+        var pipe = SelectedPipe is not null ? SelectedPipeId : null;
         var heightCommand = _heightCommand;
-        Select(node, wall, room, zone, opening, stair, roof, furniture);
+        Select(node, wall, room, zone, opening, stair, roof, furniture, pipe);
         _heightCommand = heightCommand; // a height change must not end the wheel merge
     }
 }

@@ -26,6 +26,15 @@ public partial class FloorPlanView : Control
     public static readonly Color FurnitureFill = new("fdfcf9");
     public static readonly Color FurnitureLine = new("5c5751");
 
+    /// <summary>Pipe colours by kind: waste water brown, drinking water blue, heating red, power yellow.</summary>
+    public static Color PipeColor(PipeKind kind) => kind switch
+    {
+        PipeKind.Wastewater => new Color("8a5a35"),
+        PipeKind.Water => new Color("2b7bd6"),
+        PipeKind.Heating => new Color("d14a3c"),
+        _ => new Color("d99a00"),
+    };
+
     /// <summary>Pastel room colours (docs/04-bedienkonzept.md → Optik).</summary>
     private static readonly Color[] RoomColors =
     [
@@ -231,6 +240,13 @@ public partial class FloorPlanView : Control
         DrawWalls();
         foreach (var opening in Context.Level.Openings) DrawOpening(OpeningPlacement.Frame(Context.Level, opening), opening, WallFill);
         foreach (var furniture in Context.Level.Furniture) DrawFurniture(furniture, FurnitureLine);
+        if (!PrintMode) DrawAdjacentPipes();
+        foreach (var pipe in Context.Level.Pipes)
+        {
+            // Selected: a halo behind the pipe, so its colour (= kind) stays readable.
+            if (!PrintMode && pipe.Id == Context.SelectedPipeId) DrawPipe(pipe.Kind, pipe.Path, Accent with { A = 0.45f }, widthFactor: 3);
+            DrawPipe(pipe.Kind, pipe.Path, PipeColor(pipe.Kind));
+        }
         DrawRoofs();
         DrawZoneLabels();
         DrawRoomLabels();
@@ -392,6 +408,45 @@ public partial class FloorPlanView : Control
             var dir = (tip - line[^2]).Normalized() * Px;
             DrawColoredPolygon([tip, tip - dir * 12 + dir.Orthogonal() * 6, tip - dir * 12 - dir.Orthogonal() * 6], LabelText);
         }
+    }
+
+    /// <summary>
+    /// A pipe: runs as a bold line, a downpipe as a ring with a cross (seen from above, the pipe goes through).
+    /// </summary>
+    public void DrawPipe(PipeKind kind, IReadOnlyList<Point2> path, Color color, bool dashed = false, float widthFactor = 1)
+    {
+        var points = path.Select(p => ToScreen(p)).ToArray();
+        var width = 3 * Px * widthFactor;
+        if (points.Length == 1)
+        {
+            var r = Math.Max(5 * Px, (float)(55 * _scale));
+            if (widthFactor > 1)
+            {
+                DrawCircle(points[0], r + 4 * Px, color);
+                return;
+            }
+            var c = points[0];
+            DrawCircle(c, r, Paper with { A = dashed ? 0 : 1 });
+            DrawArc(c, r, 0, Mathf.Tau, 24, color, 2 * Px, true);
+            var d = r * 0.7f;
+            DrawLine(c + new Vector2(-d, -d), c + new Vector2(d, d), color, 1.5f * Px, true);
+            DrawLine(c + new Vector2(-d, d), c + new Vector2(d, -d), color, 1.5f * Px, true);
+            return;
+        }
+        for (var i = 0; i + 1 < points.Length; i++)
+        {
+            if (dashed) DrawDashedLine(points[i], points[i + 1], color, 2 * Px, 8 * Px);
+            else DrawLine(points[i], points[i + 1], color, width, true);
+        }
+        if (!dashed) foreach (var p in points[1..^1]) DrawCircle(p, width / 2, color);
+    }
+
+    /// <summary>Pipes of the levels above and below, pale and dashed, so a route can be continued here.</summary>
+    private void DrawAdjacentPipes()
+    {
+        foreach (var level in new[] { Context.LevelBelow, Context.Project.LevelAbove(Context.Level) })
+            foreach (var pipe in level?.Pipes ?? [])
+                DrawPipe(pipe.Kind, pipe.Path, PipeColor(pipe.Kind) with { A = 0.35f }, dashed: true);
     }
 
     /// <summary>

@@ -51,6 +51,8 @@ public partial class PropertiesPanel : PanelContainer
     private SpinBox _levelSlab = null!;
     private Button _levelDelete = null!;
     private VBoxContainer _furnitureBox = null!;
+    private VBoxContainer _pipeBox = null!;
+    private OptionButton _pipeKind = null!;
     private SpinBox _furnitureWidth = null!;
     private SpinBox _furnitureDepth = null!;
     private SpinBox _furnitureHeight = null!;
@@ -296,6 +298,14 @@ public partial class PropertiesPanel : PanelContainer
         };
         _stairFloating.Toggled += OnStairFloatingToggled;
         _stairBox.AddChild(_stairFloating);
+
+        _pipeBox = new VBoxContainer();
+        box.AddChild(_pipeBox);
+        _pipeBox.AddChild(new Label { Text = "Art" });
+        _pipeKind = new OptionButton();
+        foreach (var kind in Enum.GetValues<PipeKind>()) _pipeKind.AddItem(Pipe.Name(kind), (int)kind);
+        _pipeKind.ItemSelected += OnPipeKindSelected;
+        _pipeBox.AddChild(_pipeKind);
 
         _furnitureBox = new VBoxContainer();
         box.AddChild(_furnitureBox);
@@ -578,6 +588,21 @@ public partial class PropertiesPanel : PanelContainer
         }
     }
 
+    private void OnPipeKindSelected(long index)
+    {
+        if (_updating) return;
+        var kind = (PipeKind)_pipeKind.GetItemId((int)index);
+        _context.NewPipeKind = kind;
+        if (_context.SelectedPipeId is { } id)
+        {
+            if (!_context.Stack.Execute(new SetPipeKindCommand(_context.Project, _context.LevelId, id, kind))) Refresh();
+        }
+        else
+        {
+            Refresh(); // the tool hint and preview colour follow the kind
+        }
+    }
+
     private void OnStairFloatingToggled(bool on)
     {
         if (_updating) return;
@@ -615,6 +640,8 @@ public partial class PropertiesPanel : PanelContainer
         _levelBox.Visible = false;
         _roofBox.Visible = false;
         _furnitureBox.Visible = false;
+        _pipeBox.Visible = false;
+        _pipeKind.Select(_pipeKind.GetItemIndex((int)_context.NewPipeKind));
         _libraryBox.Visible = false;
         _toRoof.Visible = false;
         _locked.Visible = false;
@@ -660,6 +687,18 @@ public partial class PropertiesPanel : PanelContainer
                 _wallAngle.Value = Math.Round(direction * 2) / 2;
             }
             if (wall.ToRoof && _context.Roofs.Count == 0) _info.Text += "\nBis unters Dach wirkt erst unter einem Dach (Werkzeug A).";
+        }
+        else if (_context.SelectedPipe is { } pipe)
+        {
+            _title.Text = pipe.IsRiser ? "Fall-/Steigleitung" : "Leitung";
+            _pipeBox.Visible = true;
+            _thicknessBox.Visible = false;
+            _pipeKind.Select(_pipeKind.GetItemIndex((int)pipe.Kind));
+            var length = 0.0;
+            for (var i = 1; i < pipe.Path.Count; i++) length += PointD.Distance(pipe.Path[i - 1].ToPointD(), pipe.Path[i].ToPointD());
+            _info.Text = pipe.IsRiser
+                ? "Geht senkrecht durchs Geschoss; darüber und darunter blass zu sehen."
+                : $"Länge: {Format.Metres(length)}\nIn den Geschossen darüber und darunter blass zu sehen.";
         }
         else if (_context.SelectedFurniture is { } furniture)
         {
@@ -833,6 +872,13 @@ public partial class PropertiesPanel : PanelContainer
             case ToolKind.Measure:
                 _title.Text = "Messen";
                 _info.Text = "Zwei Punkte klicken. Die Messung bleibt stehen, bis du neu misst; sie verändert nichts am Plan.";
+                break;
+            case ToolKind.Pipe:
+                _title.Text = "Neue Leitungen";
+                _pipeBox.Visible = true;
+                _thicknessBox.Visible = false;
+                _info.Text = "Punkte klicken; den letzten Punkt nochmal klicken beendet die Leitung. Ein einzelner Punkt doppelt geklickt "
+                    + "wird eine Fall-/Steigleitung. Leitungen sind nur Markierungen; die Geschosse darüber und darunter zeigen sie blass.";
                 break;
             case ToolKind.Furniture:
                 _title.Text = "Möbel";
