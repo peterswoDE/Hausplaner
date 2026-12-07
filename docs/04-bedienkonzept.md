@@ -38,7 +38,7 @@ Ist ein Werkzeug aktiv und nichts ausgewählt, zeigt das Panel rechts seine Eins
   zeigt ein Pfeil auf der (gestrichelten) Achse die Richtung, die Lage heißt dort links/rechts der Achse.
 - **Tür:** Art (Tür, Durchgang, Garagentor), Format (Rohbaumaße 63,5–113,5 × 201/213,5 cm, Tore 237,5 × 200 bis
   500 × 212,5 cm) oder eigene Breite/Höhe.
-- **Fenster:** Breite, Höhe, Brüstung. **Podest:** Höhe und Kante. **Treppe:** Breite. **Dach:** Form und Neigung.
+- **Fenster:** Breite, Höhe, Brüstung. **Podest:** Höhe und Kante. **Treppe:** Breite, „Freitragend (nur Stufen)“. **Dach:** Form und Neigung.
 - Wird eine ausgewählte Tür/ein Fenster/ein Dach geändert, gilt das auch als Vorgabe für das nächste.
 
 ## Rückmeldung beim Zeichnen

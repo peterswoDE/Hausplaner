@@ -44,6 +44,7 @@ public partial class PropertiesPanel : PanelContainer
     private Button _roofFlip = null!;
     private VBoxContainer _stairBox = null!;
     private SpinBox _stairWidth = null!;
+    private CheckBox _stairFloating = null!;
     private VBoxContainer _levelBox = null!;
     private LineEdit _levelName = null!;
     private SpinBox _levelWallHeight = null!;
@@ -288,6 +289,13 @@ public partial class PropertiesPanel : PanelContainer
         _stairWidth = new SpinBox { MinValue = StairLayout.MinWidth, MaxValue = 3000, Step = 10, Suffix = "mm" };
         _stairWidth.ValueChanged += OnStairWidthChanged;
         _stairBox.AddChild(_stairWidth);
+        _stairFloating = new CheckBox
+        {
+            Text = "Freitragend (nur Stufen)",
+            TooltipText = "Nur Trittstufen ohne Unterbau, z. B. an der Wand befestigt. Mehrere Treppen lassen sich so übereinander planen.",
+        };
+        _stairFloating.Toggled += OnStairFloatingToggled;
+        _stairBox.AddChild(_stairFloating);
 
         _furnitureBox = new VBoxContainer();
         box.AddChild(_furnitureBox);
@@ -570,6 +578,19 @@ public partial class PropertiesPanel : PanelContainer
         }
     }
 
+    private void OnStairFloatingToggled(bool on)
+    {
+        if (_updating) return;
+        if (_context.SelectedStairId is { } id)
+        {
+            if (!_context.Stack.Execute(new EditStairCommand(_context.Project, _context.LevelId, id, floating: on))) Refresh();
+        }
+        else
+        {
+            _context.NewStairFloating = on;
+        }
+    }
+
     private void SetLevel(int? wallHeight = null, int? slab = null)
     {
         if (_updating) return;
@@ -603,6 +624,7 @@ public partial class PropertiesPanel : PanelContainer
         _thickness.Value = _context.WallThickness;
         _loadBearing.ButtonPressed = _context.NewWallLoadBearing;
         _stairWidth.Value = _context.StairWidth;
+        _stairFloating.ButtonPressed = _context.NewStairFloating;
         _openingKind.Visible = _openingFormatLabel.Visible = _openingFormat.Visible = false;
         _doorButtons.Visible = false;
         _zoneEdgeLabel.Visible = _zoneEdge.Visible = true;
@@ -676,6 +698,7 @@ public partial class PropertiesPanel : PanelContainer
             _stairBox.Visible = true;
             _thicknessBox.Visible = false;
             _stairWidth.Value = stair.Stair.Width;
+            _stairFloating.ButtonPressed = stair.Stair.Floating;
             var target = _context.Project.LevelAbove(level)?.Name ?? "(noch kein Geschoss darüber)";
             _info.Text = $"Nach: {target}\n{stair.Risers} Steigungen à {stair.RiserHeight:0} mm\nHöhe: {Format.Metres(stair.ClimbHeight)}"
                 + (stair.Warning is { } warning ? $"\n⚠ {warning}" : "");

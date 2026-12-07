@@ -45,7 +45,7 @@ IDs sind kurze Strings (`"w_8f3a"`), stabil über Speichern/Laden.
   unterste Geschoss mit `elevation ≥ 0` (`Project.GroundLevel`); es behält beim Stapeln seine Höhe, darüber wird nach
   oben, darunter nach unten gestapelt (`elevation(k) = elevation(k+1) − wallHeight(k) − slabThickness(k)`). Das
   Gelände liegt am Erdgeschossboden. Kein neues Feld im Dateiformat.
-- Ein neues Geschoss kommt oben drauf (Name OG, 2. OG, …), ein Keller unten drunter (KG, 2. KG, …) ; beide übernehmen die **Außenwände und tragenden Wände** des
+- Ein neues Geschoss kommt oben drauf (Name OG, 2. OG, …), ein Keller unten drunter (KG, 2. KG, …); beide übernehmen die **Außenwände und tragenden Wände** des
   Nachbargeschosses (gleiche Dicke, ohne Öffnungen; kollineare Teilstücke werden wieder zu einer Wand).
   Alles andere wird neu gezeichnet. Löschen nimmt das Geschoss mit Inhalt weg; das letzte bleibt.
 
@@ -145,11 +145,13 @@ Daraus zeichnet die App den Grundriss und der `LevelMesher` die 3D-Böden.
 
 ## Stairs (Treppen, M6)
 
-`Stair { id, path: [ {x,y} … ], width }`, gespeichert im **unteren** Geschoss; sie führt immer ins Geschoss direkt
+`Stair { id, path: [ {x,y} … ], width, floating? }`, gespeichert im **unteren** Geschoss; sie führt immer ins Geschoss direkt
 darüber und überwindet `wallHeight + slabThickness` des unteren Geschosses.
 - `path` = Lauflinie vom Antritt bis zur Austrittskante: 2 Punkte = gerade, 3 = L, 4 = U (oder Z).
   Knicke nur rechtwinklig; jeder Knick ist ein quadratisches Podest von `width` × `width`, mittig auf dem Knickpunkt.
   Die Form (gerade/L/U) wird aus der Punktzahl abgeleitet, nicht gespeichert.
+- `floating = true` (nur geschrieben, wenn wahr): freitragende Treppe – nur Trittstufen von 60 mm Dicke, kein
+  Unterbau. Darunter bleibt Platz, z. B. für eine zweite Treppe. Im Grundriss ohne Füllung.
 - Stufen (`Geometry/StairLayout`): Ein Lauf der Länge r (Segment minus halbe Podestbreite an jedem Knick) bekommt
   `round(r / tread)` gleich tiefe Auftritte (mindestens einen), jedes Podest zählt als eine Stufe. Steigungen
   `n = Auftritte + Podeste + 1`, Steigungshöhe `Höhe / n`. Ist sie größer als `maxRiser`, gibt es eine Warnung

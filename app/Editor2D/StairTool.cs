@@ -144,7 +144,7 @@ public sealed class StairTool(FloorPlanView view, EditorContext context) : ITool
     {
         if (_preview is { } path)
         {
-            var command = new AddStairCommand(context.Project, context.LevelId, path, Width);
+            var command = new AddStairCommand(context.Project, context.LevelId, path, Width, context.NewStairFloating);
             if (context.Stack.Execute(command)) context.Select(null, null, null, null, null, command.StairId);
         }
         _points.Clear();

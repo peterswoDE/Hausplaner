@@ -381,7 +381,8 @@ public partial class FloorPlanView : Control
     {
         foreach (var stair in Context.Stairs)
         {
-            foreach (var path in stair.Footprint) FillPolygon(path, StairFill);
+            // Floating stairs stay unfilled: only the treads exist, the space below is open.
+            if (!stair.Stair.Floating) foreach (var path in stair.Footprint) FillPolygon(path, StairFill);
             foreach (var step in stair.Steps) OutlinePolygon(step.Polygon, StepLine, step.IsLanding ? 1.5f : 1);
             // Walking line with an arrow pointing up the stair.
             var line = stair.Stair.Path.Select(p => ToScreen(p)).ToArray();

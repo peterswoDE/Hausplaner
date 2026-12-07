@@ -116,6 +116,9 @@ public sealed class EditorContext
     /// <summary>Width for new stairs (mm).</summary>
     public int StairWidth { get; set; } = Stair.DefaultWidth;
 
+    /// <summary>New stairs are floating (treads only).</summary>
+    public bool NewStairFloating { get; set; }
+
     /// <summary>The level below the active one (shown pale in the floor plan), or null.</summary>
     public Level? LevelBelow => Project.LevelBelow(Level);
 

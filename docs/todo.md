@@ -32,7 +32,7 @@ in `05-roadmap.md`.
 - [x] **Mess-Werkzeug (L):** Abstand zwischen zwei Punkten anzeigen (mit Fang).
 - [x] **Tore:** Garagentore (Sektionaltor, breite Öffnung) als Öffnungsart.
 - [x] **Keller:** Geschoss unterhalb des Erdgeschosses anlegen (Elevation < 0, im Gelände).
-- [ ] **Freitragende Treppen:** Treppen ohne Unterbau (Stufen an der Wand / schwebend), damit man mehrere
+- [x] **Freitragende Treppen:** Treppen ohne Unterbau (Stufen an der Wand / schwebend), damit man mehrere
       übereinander bauen kann.
 - [ ] **Leitungen:** Leitungen (z. B. Abwasser) markieren; sie werden im Geschoss darüber angedeutet, um
       Wasserwege zu planen.
