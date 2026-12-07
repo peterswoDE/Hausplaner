@@ -14,7 +14,7 @@ Tragende Wände sind dunkel, nicht tragende heller; umschaltbar im Panel („Tra
 
 | Taste | Werkzeug | Verhalten |
 |---|---|---|
-| V | Auswählen | Klick wählt Knoten/Öffnung/Wand/Zone/Raum (in dieser Reihenfolge); Ziehen verschiebt (Zonen im Raster); Entf löscht; Doppelklick in einen Raum (auch auf einer Zone) → Name bearbeiten |
+| V | Auswählen | Klick wählt Knoten/Öffnung/Wand/Möbel/Treppe/Dach/Zone/Raum (in dieser Reihenfolge); Ziehen verschiebt (Zonen im Raster); Entf löscht; Doppelklick in einen Raum (auch auf einer Zone) → Name bearbeiten |
 | W | Wand | Klick-Klick-Klick zeichnet eine Wandkette; Doppelklick oder Esc beendet; Klick auf Startpunkt schließt |
 | R | Raum | Rechteck aufziehen (oder zwei Ecken klicken) → vier Wände; schließt an bestehende Wände an |
 | D | Tür | Klick auf Wand setzt Tür (Standard 885 × 2010 mm); Vorschau unter dem Mauszeiger, rastet in der Wandmitte ein, Abstände zu den Wänden stehen dran; rot = passt nicht. Aufschlag zur Seite des Mauszeigers; Aufschlag/Anschlag im Panel umschaltbar, dort auch Tür ↔ Durchgang |
@@ -22,7 +22,8 @@ Tragende Wände sind dunkel, nicht tragende heller; umschaltbar im Panel („Tra
 | P | Podest/Bodenzone | Rechteck aufziehen oder Eckpunkte klicken (schließen: erster Punkt, Doppelklick oder Enter; Rücktaste nimmt den letzten Punkt zurück). Neue Zonen starten mit der zuletzt gewählten Höhe (anfangs +170 mm) und sind danach ausgewählt. Höhe per Mausrad über der ausgewählten Zone (±10 mm, mit Shift ±100 mm; eine Raddrehfolge = ein Rückgängig-Schritt) oder im Panel, dort auch Kante: Stufen / senkrechte Kante |
 | T | Treppe | Antritt klicken, Richtung mit der Maus; die Länge ergibt sich aus Stufenhöhe und Auftritt. Klick setzt ein Podest (bis zu zwei: L, U), Doppelklick/Enter fertig, Rücktaste nimmt das letzte Podest zurück. Im Grundriss mit Stufen, Lauflinie, Pfeil nach oben und „15 × 180 mm“ |
 | A | Dach | Rechteck über die Außenwände aufziehen (Fang wie beim Raum) oder Doppelklick → Dach über alle Wände des Geschosses. Form und Neigung wie beim zuletzt angelegten/bearbeiteten Dach (anfangs Satteldach 35°), danach ausgewählt. Die Wände auf der Traufe bekommen „Bis unters Dach“. Im Grundriss: Dachkante gestrichelt, First/Grate durchgezogen, „Satteldach 35°“ darüber, beim Pultdach ein Gefällepfeil. Mit V: an First/Grat (Flach-/Pultdach: Mitte) ziehen verschiebt, an der Dachkante ziehen ändert die Größe. Panel: Form, Neigung, Dachüberstand, Kniestock, „First drehen“, „Gefälle umkehren“; bei Wänden die Checkbox „Bis unters Dach“ |
-| M | Messen | Abstand zwischen zwei Punkten anzeigen |
+| M | Möbel | Rechts erscheint die Möbel-Bibliothek (Wohnen, Essen, Schlafen, Arbeiten, Küche, Bad, Eigene Modelle). Eintrag anklicken, dann im Grundriss klicken (mehrfach möglich) – oder Eintrag in den Grundriss ziehen. Nahe einer Wand dreht sich das Möbel mit dem Rücken zur Wand (Alt = frei), sonst Rasterfang. Q dreht die Vorschau um 90°. „Eigenes Modell importieren …“ kopiert eine `.glb` in die Möbel-Bibliothek. Mit V: Ziehen verschiebt (mit Wandfang), Q / Shift+Q dreht um 90°, Mausrad über dem ausgewählten Möbel dreht um 15° (Shift 1°, eine Raddrehfolge = ein Rückgängig-Schritt), Strg+D dupliziert. Panel: Breite, Tiefe, Höhe, Drehung, „90° drehen“, „Originalgröße“ |
+| L | Messen (später) | Abstand zwischen zwei Punkten anzeigen |
 
 ## Rückmeldung beim Zeichnen
 

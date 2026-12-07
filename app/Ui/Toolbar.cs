@@ -3,7 +3,7 @@ using Hausplaner.App.Export;
 
 namespace Hausplaner.App.Ui;
 
-public enum ToolKind { Select, Wall, Room, Zone, Door, Window, Stair, Roof }
+public enum ToolKind { Select, Wall, Room, Zone, Door, Window, Stair, Roof, Furniture }
 
 /// <summary>Left tool bar: file actions, tools, undo/redo.</summary>
 public partial class Toolbar : PanelContainer
@@ -46,6 +46,7 @@ public partial class Toolbar : PanelContainer
         AddTool(box, group, ToolKind.Window, "Fenster (F)");
         AddTool(box, group, ToolKind.Stair, "Treppe (T)");
         AddTool(box, group, ToolKind.Roof, "Dach (A)");
+        AddTool(box, group, ToolKind.Furniture, "Möbel (M)");
 
         box.AddChild(new HSeparator());
         _view3D = Action("3D-Ansicht (Tab)", "Zwischen Grundriss und 3D umschalten", () => ViewToggleRequested?.Invoke());

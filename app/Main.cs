@@ -28,6 +28,8 @@ public partial class Main : Control
     {
         SetAnchorsPreset(LayoutPreset.FullRect);
         _context = new EditorContext(Project.CreateNew());
+        var library = new FurnitureLibrary();
+        TreeExiting += library.Release;
 
         var root = new VBoxContainer();
         root.SetAnchorsPreset(LayoutPreset.FullRect);
@@ -49,11 +51,12 @@ public partial class Main : Control
         columns.AddChild(_view);
 
         _view3D = new HouseView3D { SizeFlagsHorizontal = SizeFlags.ExpandFill, Visible = false };
-        _view3D.Init(_context);
+        _view3D.Init(_context, library);
         columns.AddChild(_view3D);
 
+        var furnitureTool = new FurnitureTool(_view, _context, library);
         _panel = new PropertiesPanel();
-        _panel.Init(_context);
+        _panel.Init(_context, library, furnitureTool);
         columns.AddChild(_panel);
 
         var statusBar = new PanelContainer();
@@ -79,6 +82,15 @@ public partial class Main : Control
         _tools[ToolKind.Window] = new OpeningTool(_view, _context, OpeningKind.Window);
         _tools[ToolKind.Stair] = new StairTool(_view, _context);
         _tools[ToolKind.Roof] = new RoofTool(_view, _context);
+        _tools[ToolKind.Furniture] = furnitureTool;
+        _view.DropHover = (at, type) =>
+        {
+            if (!type.StartsWith(Furniture.ImportedPrefix, StringComparison.Ordinal) && FurnitureCatalog.Find(type) is null) return false;
+            if (_activeTool != ToolKind.Furniture) SetTool(ToolKind.Furniture);
+            furnitureTool.DragOver(type, at);
+            return true;
+        };
+        _view.Dropped = (at, _) => furnitureTool.Place(at);
 
         _toolbar.ToolRequested += SetTool;
         _toolbar.UndoRequested += () => _context.Stack.Undo();
@@ -141,6 +153,7 @@ public partial class Main : Control
         _activeTool = tool;
         _view.Tool = _tools[tool];
         _toolbar.SetActiveTool(tool);
+        _panel.ShowLibrary = tool == ToolKind.Furniture;
         _view.QueueRedraw();
         UpdateStatus();
     }
@@ -235,6 +248,9 @@ public partial class Main : Control
                 break;
             case Key.A when !key.CtrlPressed && !key.Echo:
                 SetTool(ToolKind.Roof);
+                break;
+            case Key.M when !key.CtrlPressed && !key.Echo:
+                SetTool(ToolKind.Furniture);
                 break;
             case Key.Pageup or Key.Pagedown when !key.Echo:
                 SwitchLevel(key.Keycode == Key.Pageup ? 1 : -1);

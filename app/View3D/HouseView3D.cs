@@ -1,9 +1,11 @@
 using Godot;
 using Hausplaner.App.Editor2D;
+using Hausplaner.App.Persistence;
 using Hausplaner.Core.Commands;
 using Hausplaner.Core.Export;
 using Hausplaner.Core.Geometry;
 using Hausplaner.Core.Meshing;
+using Hausplaner.Core.Model;
 
 namespace Hausplaner.App.View3D;
 
@@ -42,9 +44,12 @@ public partial class HouseView3D : SubViewportContainer
     private float _pitch = Mathf.DegToRad(40);
     private float _distance = 20;
 
-    public void Init(EditorContext context)
+    private FurnitureLibrary _library = null!;
+
+    public void Init(EditorContext context, FurnitureLibrary library)
     {
         _context = context;
+        _library = library;
         context.Stack.Changed += OnModelChanged;
         context.ProjectReplaced += () => _framePending = true;
         context.LevelChanged += ApplyVisibility;
@@ -145,6 +150,13 @@ public partial class HouseView3D : SubViewportContainer
                     foreach (var mesh in RoofMesher.Build(level, roof)) roofNode.AddChild(MeshConverter.ToInstance(mesh));
                 node.AddChild(roofNode);
             }
+            if (level.Furniture.Count > 0)
+            {
+                var floors = current
+                    ? _context.Floors
+                    : FloorLayout.ComputeAll(RoomDetection.Detect(level), level, settings, StairLayout.FloorHoles(_context.Project, level));
+                node.AddChild(BuildFurniture(level, floors));
+            }
             if (level == levels.MinBy(l => l.Elevation))
             {
                 // Terrain with the house cut out, so sunken floors are not covered by the ground.
@@ -167,6 +179,42 @@ public partial class HouseView3D : SubViewportContainer
         }
     }
 
+    /// <summary>
+    /// Furniture of a level: built-in pieces as meshes from the core; imported models from the furniture library,
+    /// or a box as placeholder if the file is missing. Each stands on the floor (or zone) at its centre.
+    /// </summary>
+    private Node3D BuildFurniture(Level level, IReadOnlyList<RoomFloor> floors)
+    {
+        var root = new Node3D { Name = FurnitureNode };
+        foreach (var f in level.Furniture)
+        {
+            var floorMm = FurnitureLayout.FloorHeightAt(floors, f.Position.ToPointD());
+            if (!f.IsImported)
+            {
+                foreach (var mesh in FurnitureMesher.Build(level, f, floorMm)) root.AddChild(MeshConverter.ToInstance(mesh));
+                continue;
+            }
+            var piece = new Node3D
+            {
+                Name = $"{level.Name}_{f.DisplayName}_{f.Id}".ValidateNodeName(),
+                Position = new Vector3(f.Position.X / 1000f, (level.Elevation + floorMm) / 1000f, -f.Position.Y / 1000f),
+                // Model front (+Z) is our front (−Y in plan, +Z in 3D since z = −planY); rotation is CCW seen from above.
+                Rotation = new Vector3(0, Mathf.DegToRad(f.Rotation), 0),
+            };
+            piece.AddChild(_library.Instantiate(f) ?? Placeholder(f));
+            root.AddChild(piece);
+        }
+        return root;
+    }
+
+    private static MeshInstance3D Placeholder(Furniture f) => new()
+    {
+        Name = "Platzhalter",
+        Mesh = new BoxMesh { Size = new Vector3(f.Width / 1000f, f.Height / 1000f, f.Depth / 1000f), Material = Materials.Get("furniture_missing") },
+        Position = new Vector3(0, f.Height / 2000f, 0),
+    };
+
+    private const string FurnitureNode = "Moebel";
     private const string SlabNode = "Decke";
     private const string RoofNode = "Dach";
 

@@ -21,7 +21,7 @@ Project
      ├─ roomInfos[]          Metadaten zu (abgeleiteten) Räumen
      ├─ stairs[]             Treppen ins Geschoss darüber (M6)
      ├─ roofs[]              Dächer über Rechtecken (Dach-Werkzeug)
-     └─ (später) furniture[]
+     └─ furniture[]          Möbel (eingebaute Formen oder importierte .glb-Modelle)
 ```
 
 IDs sind kurze Strings (`"w_8f3a"`), stabil über Speichern/Laden.
@@ -36,6 +36,7 @@ IDs sind kurze Strings (`"w_8f3a"`), stabil über Speichern/Laden.
 | slabThickness | int mm | Deckenstärke zum nächsten Geschoss (200) |
 | stairs[] | Stair | Treppen, die von diesem Geschoss ins nächste darüber führen (ab M6, optional) |
 | roofs[] | Roof | Dächer auf diesem Geschoss (optional) |
+| furniture[] | Furniture | Möbel auf diesem Geschoss (optional) |
 
 - Die Liste `levels[]` ist von unten nach oben sortiert. Geschosse **stapeln sich** (M6): Ändert ein Command
   Wandhöhe oder Deckenstärke, werden alle darüberliegenden neu gesetzt:
@@ -161,6 +162,20 @@ auf dessen Wänden es liegt.
   einer Traufwand); außerhalb des Dachs gilt die normale Wandhöhe.
 - Vereinfachungen: nur Rechtecke (L-Häuser bekommen zwei Dächer, Verschneidungen werden nicht berechnet), keine Gauben,
   keine Dachfenster, keine Decke unter dem Dach.
+
+## Furniture (Möbel)
+
+`Furniture { id, type, x, y, rotation, width, depth, height }`
+- `type`: Schlüssel des eingebauten Katalogs (`Model/FurnitureCatalog`, z. B. `sofa`, `double_bed`, `toilet`) oder
+  `glb:Datei.glb` für ein importiertes Modell aus der Möbel-Bibliothek (`%APPDATA%/Hausplaner/moebel/`, für alle
+  Projekte). Gespeichert wird nur der Dateiname; fehlt die Datei, erscheint eine Platzhalter-Kiste.
+- `x`, `y` = Mitte der Grundfläche; `rotation` 0–359° gegen den Uhrzeigersinn. Ungedreht liegt die Breite entlang X,
+  der Rücken zeigt nach +Y, die Vorderseite nach −Y.
+- `width`/`depth`/`height` 10–20 000 mm. Eingebaute Formen werden aus Quadern auf diese Maße skaliert, importierte
+  Modelle (glTF: Y oben, Vorderseite +Z) auf ihre Bounding Box gestreckt.
+- Ein Möbel steht auf der Bodenhöhe an seiner Mitte (Bodenzonen zählen mit, `FurnitureLayout.FloorHeightAt`).
+- Wandfang (`FurniturePlacement.SnapToWall`): innerhalb von 400 mm einer Wandseite rückt das Möbel mit dem Rücken
+  an die Wand und dreht sich entsprechend.
 
 ## Dateiformat
 

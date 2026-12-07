@@ -23,6 +23,8 @@ public partial class FloorPlanView : Control
     public static readonly Color PartitionFill = new("7d838c"); // walls that are not load-bearing
     public static readonly Color StairFill = new("fbfaf7");
     public static readonly Color RoofLine = new("9a5b43");
+    public static readonly Color FurnitureFill = new("fdfcf9");
+    public static readonly Color FurnitureLine = new("5c5751");
 
     /// <summary>Pastel room colours (docs/04-bedienkonzept.md → Optik).</summary>
     private static readonly Color[] RoomColors =
@@ -44,6 +46,12 @@ public partial class FloorPlanView : Control
 
     public EditorContext Context { get; set; } = null!;
 
+    /// <summary>Drag &amp; drop from the furniture library: (screen position, dragged type) → accept?</summary>
+    public Func<Vector2, string, bool>? DropHover { get; set; }
+
+    /// <summary>Drop of a furniture library entry at a screen position.</summary>
+    public Action<Vector2, string>? Dropped { get; set; }
+
     /// <summary>
     /// Print rendering for the plan export: white paper, no grid, selection, warnings or tool overlay.
     /// </summary>
@@ -63,6 +71,9 @@ public partial class FloorPlanView : Control
     public Font Font => ThemeDB.FallbackFont;
     public double SnapToleranceMm => SnapRadiusPx / _scale;
     public double PickToleranceMm => PickRadiusPx / _scale;
+
+    /// <summary>Screen pixels per millimetre.</summary>
+    public double PixelsPerMm => _scale;
 
     /// <summary>Alt held: fine grid (10 mm), no angle snap.</summary>
     public static bool FineMode => Input.IsKeyPressed(Key.Alt);
@@ -174,6 +185,13 @@ public partial class FloorPlanView : Control
                 var step = wheel.ShiftPressed ? 100 : 10;
                 Context.ChangeSelectedZoneHeight(wheel.ButtonIndex == MouseButton.WheelUp ? step : -step);
                 return true;
+            case InputEventMouseButton { ButtonIndex: MouseButton.WheelUp or MouseButton.WheelDown, Pressed: true } wheel
+                when !wheel.CtrlPressed && Context.SelectedFurniture is { } furniture
+                     && FurniturePlacement.Contains(furniture, ToWorld(wheel.Position)):
+                // Mouse wheel over the selected furniture turns it in 15° steps (Shift: 1°), one undo step per wheel turn.
+                var angle = wheel.ShiftPressed ? 1 : 15;
+                Context.RotateSelectedFurniture(wheel.ButtonIndex == MouseButton.WheelUp ? angle : -angle, merge: true);
+                return true;
             case InputEventMouseButton { ButtonIndex: MouseButton.WheelUp or MouseButton.WheelDown, Pressed: true } wheel:
                 var factor = Math.Pow(1.15, wheel.Factor > 0 ? wheel.Factor : 1);
                 ZoomAt(wheel.Position, wheel.ButtonIndex == MouseButton.WheelUp ? factor : 1 / factor);
@@ -212,6 +230,7 @@ public partial class FloorPlanView : Control
         DrawStairs();
         DrawWalls();
         foreach (var opening in Context.Level.Openings) DrawOpening(OpeningPlacement.Frame(Context.Level, opening), opening, WallFill);
+        foreach (var furniture in Context.Level.Furniture) DrawFurniture(furniture, FurnitureLine);
         DrawRoofs();
         DrawZoneLabels();
         DrawRoomLabels();
@@ -372,6 +391,42 @@ public partial class FloorPlanView : Control
             var dir = (tip - line[^2]).Normalized() * Px;
             DrawColoredPolygon([tip, tip - dir * 12 + dir.Orthogonal() * 6, tip - dir * 12 - dir.Orthogonal() * 6], LabelText);
         }
+    }
+
+    /// <summary>
+    /// Furniture symbol: the footprint filled, the top view of its boxes as lines; imported models as a box with a
+    /// cross and their name.
+    /// </summary>
+    public void DrawFurniture(Furniture f, Color line, float alpha = 1)
+    {
+        var footprint = FurniturePlacement.Footprint(f);
+        FillPolygon(footprint, FurnitureFill with { A = 0.92f * alpha });
+        var color = line with { A = line.A * alpha };
+        foreach (var outline in Hausplaner.Core.Meshing.FurnitureMesher.PlanOutlines(f)) OutlinePolygon(outline, color, 1);
+        OutlinePolygon(footprint, color, 1.5f);
+        if (!f.IsImported) return;
+        DrawLine(ToScreen(footprint[0]), ToScreen(footprint[2]), color with { A = color.A * 0.4f }, Px, true);
+        DrawLine(ToScreen(footprint[1]), ToScreen(footprint[3]), color with { A = color.A * 0.4f }, Px, true);
+        var size = (int)Math.Round(12 * Px);
+        var text = f.DisplayName;
+        var width = Font.GetStringSize(text, HorizontalAlignment.Left, -1, size).X;
+        var centre = ToScreen(f.Position);
+        if (width < (float)(Math.Min(f.Width, f.Depth) * _scale) * 1.6f)
+            DrawString(Font, centre + new Vector2(-width / 2, Font.GetAscent(size) / 2), text, HorizontalAlignment.Left, -1, size, color);
+    }
+
+    public override bool _CanDropData(Vector2 atPosition, Variant data)
+    {
+        if (data.VariantType != Variant.Type.String || DropHover is null) return false;
+        var accepted = DropHover(atPosition, data.AsString());
+        QueueRedraw();
+        return accepted;
+    }
+
+    public override void _DropData(Vector2 atPosition, Variant data)
+    {
+        if (data.VariantType == Variant.Type.String) Dropped?.Invoke(atPosition, data.AsString());
+        GrabFocus();
     }
 
     /// <summary>

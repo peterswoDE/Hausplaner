@@ -27,6 +27,12 @@
   `{Geschoss}_Dach_{id}_Unterseite` mit Traufe und Ortgang (`roof_under`, Holz), im Knoten „Dach“ des Geschosses.
   „Dach ab“ blendet auch die Dächer des aktiven Geschosses aus. Wände mit „Bis unters Dach“ bekommen eine schräge
   Oberkante (Seiten bis zur Dachunterseite, Wandoberkante schräg in `wall_cut`).
+- Möbel: im Knoten „Moebel“ des Geschosses. Eingebaute Formen als Quader-Meshes aus dem Core
+  (`Meshing/FurnitureMesher`), je Material ein Mesh `{Geschoss}_{Name}_{id}_{Material}` mit den Materialien
+  `furniture_fabric`, `furniture_wood`, `furniture_white`, `furniture_dark`, `furniture_ceramic`. Importierte Modelle
+  lädt `Persistence/FurnitureLibrary` einmal per `GLTFDocument` aus der Möbel-Bibliothek und kopiert sie für jedes
+  Möbel, skaliert auf Breite/Tiefe/Höhe (Unterkante mittig auf dem Boden). Fehlt die Datei: orange Kiste
+  „Platzhalter“ (`furniture_missing`). Im Grundriss: Draufsicht der Quader bzw. Kiste mit Kreuz und Namen, auch im Export.
 
 ## Grundriss-Export (M7)
 - Aktives Geschoss als Blatt **DIN A4** (hoch oder quer) mit **300 dpi**, im größten passenden Maßstab

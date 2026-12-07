@@ -67,6 +67,10 @@ public sealed class EditorContext
 
     public string? SelectedRoofId { get; private set; }
 
+    public string? SelectedFurnitureId { get; private set; }
+
+    public Furniture? SelectedFurniture => SelectedFurnitureId is { } id ? Level.FindFurniture(id) : null;
+
     public RoofGeometry? SelectedRoof => SelectedRoofId is { } id ? Roofs.FirstOrDefault(r => r.Roof.Id == id) : null;
 
     /// <summary>Form and pitch for new roofs: the last ones created or edited.</summary>
@@ -172,11 +176,13 @@ public sealed class EditorContext
     }
 
     public void Select(string? nodeId, string? wallId, PointD? roomPoint = null, string? zoneId = null, string? openingId = null,
-        string? stairId = null, string? roofId = null)
+        string? stairId = null, string? roofId = null, string? furnitureId = null)
     {
         if (SelectedNodeId == nodeId && SelectedWallId == wallId && SelectedRoomPoint == roomPoint && SelectedZoneId == zoneId
-            && SelectedOpeningId == openingId && SelectedStairId == stairId && SelectedRoofId == roofId) return;
+            && SelectedOpeningId == openingId && SelectedStairId == stairId && SelectedRoofId == roofId
+            && SelectedFurnitureId == furnitureId) return;
         SelectedRoofId = roofId;
+        SelectedFurnitureId = furnitureId;
         SelectedOpeningId = openingId;
         SelectedStairId = stairId;
         SelectedNodeId = nodeId;
@@ -192,14 +198,15 @@ public sealed class EditorContext
     public void DeleteSelection()
     {
         if (SelectedWallId is null && SelectedNodeId is null && SelectedZoneId is null && SelectedOpeningId is null
-            && SelectedStairId is null && SelectedRoofId is null) return;
+            && SelectedStairId is null && SelectedRoofId is null && SelectedFurnitureId is null) return;
         Execute(new DeleteElementsCommand(Project, LevelId,
             SelectedWallId is null ? [] : [SelectedWallId],
             SelectedNodeId is null ? [] : [SelectedNodeId],
             SelectedZoneId is null ? [] : [SelectedZoneId],
             SelectedOpeningId is null ? [] : [SelectedOpeningId],
             SelectedStairId is null ? [] : [SelectedStairId],
-            SelectedRoofId is null ? [] : [SelectedRoofId]));
+            SelectedRoofId is null ? [] : [SelectedRoofId],
+            SelectedFurnitureId is null ? [] : [SelectedFurnitureId]));
     }
 
     /// <summary>
@@ -224,6 +231,18 @@ public sealed class EditorContext
 
     public const int MaxZoneHeight = 3000;
 
+    /// <summary>
+    /// Turns the selected furniture by <paramref name="degrees"/> (counter-clockwise). With <paramref name="merge"/>,
+    /// consecutive turns (mouse wheel) form one undo step.
+    /// </summary>
+    public void RotateSelectedFurniture(int degrees, bool merge = false)
+    {
+        if (SelectedFurniture is not { } f) return;
+        var command = new SetFurnitureCommand(Project, LevelId, f with { Rotation = f.Rotation + degrees }, "Möbel drehen");
+        var previous = merge ? _heightCommand : null;
+        _heightCommand = Stack.Amend(previous, command) ? command : null;
+    }
+
     private void ValidateSelection()
     {
         var node = SelectedNodeId is not null && Level.FindNode(SelectedNodeId) is not null ? SelectedNodeId : null;
@@ -233,8 +252,9 @@ public sealed class EditorContext
         var opening = SelectedOpening is not null ? SelectedOpeningId : null;
         var stair = SelectedStair is not null ? SelectedStairId : null;
         var roof = SelectedRoofId is not null && Level.FindRoof(SelectedRoofId) is not null ? SelectedRoofId : null;
+        var furniture = SelectedFurniture is not null ? SelectedFurnitureId : null;
         var heightCommand = _heightCommand;
-        Select(node, wall, room, zone, opening, stair, roof);
+        Select(node, wall, room, zone, opening, stair, roof, furniture);
         _heightCommand = heightCommand; // a height change must not end the wheel merge
     }
 }

@@ -1,5 +1,6 @@
 using Godot;
 using Hausplaner.Core.Meshing;
+using Hausplaner.Core.Model;
 
 namespace Hausplaner.App.View3D;
 
@@ -26,6 +27,12 @@ public static class Materials
         [MaterialKeys.Roof] = ("a4533c", 0.8f),    // clay tiles
         [MaterialKeys.RoofFlat] = ("8f8d88", 0.95f), // gravel
         [MaterialKeys.RoofUnder] = ("dcc7a1", 0.7f), // wooden boarding
+        [FurnitureCatalog.Fabric] = ("8e9a9f", 1.0f),
+        [FurnitureCatalog.Wood] = ("b38a5c", 0.6f),
+        [FurnitureCatalog.White] = ("f4f3ef", 0.5f),
+        [FurnitureCatalog.Dark] = ("4a4845", 0.6f),
+        [FurnitureCatalog.Ceramic] = ("fafaf8", 0.15f),
+        ["furniture_missing"] = ("e0a458", 0.9f), // placeholder for a missing imported model
     };
 
     public static Material Get(string key)

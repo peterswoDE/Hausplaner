@@ -20,6 +20,7 @@ public sealed class SelectTool(FloorPlanView view, EditorContext context) : IToo
     private string? _hoverOpeningId;
     private string? _hoverStairId;
     private string? _hoverRoofId;
+    private string? _hoverFurnitureId;
     /// <summary>Roof edge under the cursor (0 south, 1 east, 2 north, 3 west), −1 for ridge/hip lines (move).</summary>
     private int _hoverRoofEdge = -1;
 
@@ -30,6 +31,8 @@ public sealed class SelectTool(FloorPlanView view, EditorContext context) : IToo
     public string Hint =>
         context.SelectedZoneId is not null
             ? "Bodenzone: Mausrad ändert die Höhe (±1 cm, Shift ±10 cm) · Ziehen verschiebt · Entf löscht"
+            : context.SelectedFurnitureId is not null
+            ? "Möbel: Ziehen verschiebt (an Wänden mit dem Rücken zur Wand, Alt = frei) · Q dreht um 90° · Mausrad dreht in 15°-Schritten · Strg+D dupliziert · Entf löscht"
             : context.SelectedRoofId is not null
             ? "Dach: an First/Grat ziehen verschiebt · an der Dachkante ziehen ändert die Größe · Entf löscht"
             : "Auswählen: Klick wählt Knoten, Wand, Bodenzone oder Raum · Ziehen verschiebt · Doppelklick auf Raum benennt · Entf löscht · Alt = feiner Fang";
@@ -50,11 +53,11 @@ public sealed class SelectTool(FloorPlanView view, EditorContext context) : IToo
                 UpdateHover(press.Position);
                 var world = view.ToWorld(press.Position);
                 var roomPoint = _hoverNodeId is null && _hoverWallId is null && _hoverZoneId is null && _hoverOpeningId is null
-                    && _hoverStairId is null && _hoverRoofId is null
+                    && _hoverStairId is null && _hoverRoofId is null && _hoverFurnitureId is null
                     && RoomDetection.RoomAt(context.Rooms, world) is not null
                     ? world
                     : (PointD?)null;
-                context.Select(_hoverNodeId, _hoverNodeId is null ? _hoverWallId : null, roomPoint, _hoverZoneId, _hoverOpeningId, _hoverStairId, _hoverRoofId);
+                context.Select(_hoverNodeId, _hoverNodeId is null ? _hoverWallId : null, roomPoint, _hoverZoneId, _hoverOpeningId, _hoverStairId, _hoverRoofId, _hoverFurnitureId);
                 if (press.DoubleClick && (roomPoint is not null || _hoverZoneId is not null))
                 {
                     if (roomPoint is null) context.Select(null, null, world); // double click in a zone edits its room
@@ -67,6 +70,8 @@ public sealed class SelectTool(FloorPlanView view, EditorContext context) : IToo
                     _drag = new Drag(press.Position, [wall.A, wall.B], IsWall: true, default);
                 else if (context.SelectedOpening is { } opening)
                     _drag = new Drag(press.Position, [], IsWall: true, default) { OpeningId = opening.Id, OpeningStart = opening.Offset };
+                else if (context.SelectedFurniture is { } furniture)
+                    _drag = new Drag(press.Position, [], IsWall: true, default) { Furniture = furniture };
                 else if (context.SelectedStairId is { } stairId)
                     _drag = new Drag(press.Position, [], IsWall: true, default) { StairId = stairId };
                 else if (context.SelectedRoofId is { } roofId && context.Level.FindRoof(roofId) is { } roof)
@@ -90,13 +95,18 @@ public sealed class SelectTool(FloorPlanView view, EditorContext context) : IToo
         _hoverNodeId = HitTest.NodeAt(context.Level, p, view.PickToleranceMm)?.Id;
         _hoverOpeningId = _hoverNodeId is null ? OpeningPlacement.OpeningAt(context.Level, p, view.PickToleranceMm / 2)?.Id : null;
         _hoverWallId = _hoverNodeId is null && _hoverOpeningId is null ? HitTest.WallAt(context.Level, p, view.PickToleranceMm)?.Id : null;
-        _hoverStairId = _hoverNodeId is null && _hoverWallId is null && _hoverOpeningId is null
+        _hoverFurnitureId = _hoverNodeId is null && _hoverWallId is null && _hoverOpeningId is null
+            ? FurniturePlacement.At(context.Level, p)?.Id
+            : null;
+        _hoverStairId = _hoverNodeId is null && _hoverWallId is null && _hoverOpeningId is null && _hoverFurnitureId is null
             ? context.Stairs.FirstOrDefault(s => Polygons.Contains(s.Footprint, p))?.Stair.Id
             : null;
         (_hoverRoofId, _hoverRoofEdge) = _hoverNodeId is null && _hoverWallId is null && _hoverOpeningId is null && _hoverStairId is null
+                                         && _hoverFurnitureId is null
             ? RoofAt(p)
             : (null, -1);
         _hoverZoneId = _hoverNodeId is null && _hoverWallId is null && _hoverOpeningId is null && _hoverStairId is null && _hoverRoofId is null
+                       && _hoverFurnitureId is null
             ? FloorLayout.ZoneAt(context.Level.FloorZones, p)?.Id
             : null;
     }
@@ -133,6 +143,12 @@ public sealed class SelectTool(FloorPlanView view, EditorContext context) : IToo
         if (drag.Roof is { } roof)
         {
             DragRoof(drag, roof, screen);
+            return;
+        }
+
+        if (drag.Furniture is { } furniture)
+        {
+            DragFurniture(drag, furniture, screen);
             return;
         }
 
@@ -182,6 +198,38 @@ public sealed class SelectTool(FloorPlanView view, EditorContext context) : IToo
         _dragCommand = context.Stack.Amend(_dragCommand, command) ? command : null;
     }
 
+    /// <summary>Moves furniture on the grid; near a wall it turns its back to the wall (not with Alt).</summary>
+    private void DragFurniture(Drag drag, Furniture start, Vector2 screen)
+    {
+        var grid = FloorPlanView.FineMode ? 10 : 50;
+        var d = view.ToWorld(screen) - view.ToWorld(drag.PressScreen);
+        var position = start.Position + new Point2((int)(Math.Round(d.X / grid) * grid), (int)(Math.Round(d.Y / grid) * grid));
+        var rotation = start.Rotation;
+        var exact = start.Position.ToPointD() + d;
+        if (!FloorPlanView.FineMode && FurniturePlacement.SnapToWall(context.Outlines, exact, start.Depth) is { } snap)
+            (position, rotation) = (snap.Centre, snap.Rotation);
+        var command = new SetFurnitureCommand(context.Project, context.LevelId, start with { Position = position, Rotation = rotation }, "Möbel verschieben");
+        _dragCommand = context.Stack.Amend(_dragCommand, command) ? command : null;
+    }
+
+    public bool HandleKey(InputEventKey key)
+    {
+        if (context.SelectedFurniture is not { } f || _drag is { Started: true }) return false;
+        if (key.Keycode == Key.Q && !key.CtrlPressed)
+        {
+            context.RotateSelectedFurniture(key.ShiftPressed ? -90 : 90);
+            return true;
+        }
+        if (key.Keycode == Key.D && key.CtrlPressed && !key.Echo)
+        {
+            var command = new AddFurnitureCommand(context.Project, context.LevelId, f.Type, f.Position + new Point2(200, -200), f.Rotation,
+                f.Width, f.Depth, f.Height);
+            if (context.Stack.Execute(command)) context.Select(null, null, furnitureId: command.FurnitureId);
+            return true;
+        }
+        return false;
+    }
+
     /// <summary>Slides an opening along its wall; positions where it would not fit are skipped.</summary>
     private void DragOpening(Drag drag, string openingId, Vector2 screen)
     {
@@ -229,6 +277,21 @@ public sealed class SelectTool(FloorPlanView view, EditorContext context) : IToo
             if (!selected && (stair.Stair.Id != _hoverStairId || _drag is not null)) continue;
             foreach (var path in stair.Footprint)
                 view.OutlinePolygon(path, selected ? FloorPlanView.Accent : FloorPlanView.Hover, selected ? 2.5f : 2);
+        }
+
+        foreach (var furniture in context.Level.Furniture)
+        {
+            var selected = furniture.Id == context.SelectedFurnitureId;
+            if (!selected && (furniture.Id != _hoverFurnitureId || _drag is not null)) continue;
+            var color = selected ? FloorPlanView.Accent : FloorPlanView.Hover;
+            view.OutlinePolygon(FurniturePlacement.Footprint(furniture), color, selected ? 2.5f : 2);
+            if (!selected) continue;
+            // Front marker: a short line in the middle of the front edge.
+            var front = FurniturePlacement.ToPlan(furniture.Position.ToPointD(), furniture.Rotation, 0, -furniture.Depth / 2.0);
+            var inside = FurniturePlacement.ToPlan(furniture.Position.ToPointD(), furniture.Rotation, 0, -furniture.Depth / 2.0 + Math.Min(150, furniture.Depth / 3.0));
+            view.DrawLine(view.ToScreen(front), view.ToScreen(inside), color, 2.5f, true);
+            view.DrawLabel(view.ToScreen(furniture.Position) + new Vector2(0, (float)(-Math.Max(furniture.Width, furniture.Depth) * view.PixelsPerMm / 2) - 14),
+                $"{furniture.Width / 10} × {furniture.Depth / 10} cm · {furniture.Rotation}°", color);
         }
 
         foreach (var roof in context.Roofs)
@@ -305,7 +368,8 @@ public sealed class SelectTool(FloorPlanView view, EditorContext context) : IToo
             return true;
         }
         if (context.SelectedNodeId is not null || context.SelectedWallId is not null || context.SelectedZoneId is not null
-            || context.SelectedOpeningId is not null || context.SelectedStairId is not null || context.SelectedRoofId is not null)
+            || context.SelectedOpeningId is not null || context.SelectedStairId is not null || context.SelectedRoofId is not null
+            || context.SelectedFurnitureId is not null)
         {
             context.ClearSelection();
             return true;
@@ -316,7 +380,7 @@ public sealed class SelectTool(FloorPlanView view, EditorContext context) : IToo
     public void Deactivate()
     {
         EndDrag();
-        _hoverNodeId = _hoverWallId = _hoverZoneId = _hoverOpeningId = _hoverStairId = _hoverRoofId = null;
+        _hoverNodeId = _hoverWallId = _hoverZoneId = _hoverOpeningId = _hoverStairId = _hoverRoofId = _hoverFurnitureId = null;
     }
 
     private sealed record Drag(Vector2 PressScreen, string[] NodeIds, bool IsWall, Point2 NodeStart)
@@ -338,5 +402,8 @@ public sealed class SelectTool(FloorPlanView view, EditorContext context) : IToo
         public Roof? Roof { get; init; }
 
         public int RoofEdge { get; init; } = -1;
+
+        /// <summary>Set when furniture is dragged; the piece at the start.</summary>
+        public Furniture? Furniture { get; init; }
     }
 }

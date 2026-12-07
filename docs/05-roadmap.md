@@ -60,7 +60,7 @@ Jeder Meilenstein endet mit etwas, das man anfassen kann. Abnahmekriterien müss
 - [x] Optional: Tiefenbild + Screenshot für KI-Renderings exportieren (siehe `06-rendering.md`)
 
 ## Später / Ideen
-- Möbel (Bibliothek einfacher Modelle, Drag & Drop)
+- [x] Möbel (Bibliothek einfacher Modelle, eigene .glb-Modelle, Drag & Drop, Wandfang, Drehen)
 - [x] Dach-Werkzeug (Satteldach/Walmdach/Pultdach/Flachdach über Rechtecken, Giebelwände, Kniestock)
 - Begehen in Ich-Perspektive
 - Materialien/Texturen, Tageszeit-Licht

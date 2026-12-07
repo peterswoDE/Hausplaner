@@ -1,5 +1,6 @@
 using Godot;
 using Hausplaner.App.Editor2D;
+using Hausplaner.App.Persistence;
 using Hausplaner.Core.Commands;
 using Hausplaner.Core.Geometry;
 using Hausplaner.Core.Model;
@@ -45,11 +46,24 @@ public partial class PropertiesPanel : PanelContainer
     private SpinBox _levelWallHeight = null!;
     private SpinBox _levelSlab = null!;
     private Button _levelDelete = null!;
+    private VBoxContainer _furnitureBox = null!;
+    private SpinBox _furnitureWidth = null!;
+    private SpinBox _furnitureDepth = null!;
+    private SpinBox _furnitureHeight = null!;
+    private SpinBox _furnitureRotation = null!;
+    private VBoxContainer _libraryBox = null!;
+    private Tree _library = null!;
+    private FurnitureLibrary _models = null!;
+    private FurnitureTool _furnitureTool = null!;
+    private bool _showLibrary;
     private bool _updating;
 
-    public void Init(EditorContext context)
+    public void Init(EditorContext context, FurnitureLibrary models, FurnitureTool furnitureTool)
     {
         _context = context;
+        _models = models;
+        _furnitureTool = furnitureTool;
+        models.Changed += FillLibrary;
         context.SelectionChanged += Refresh;
         context.ModelChanged += Refresh;
         context.LevelChanged += Refresh;
@@ -184,6 +198,58 @@ public partial class PropertiesPanel : PanelContainer
         _stairWidth.ValueChanged += OnStairWidthChanged;
         _stairBox.AddChild(_stairWidth);
 
+        _furnitureBox = new VBoxContainer();
+        box.AddChild(_furnitureBox);
+        _furnitureWidth = FurnitureSpin("Breite", (f, v) => f with { Width = v }, "Möbelbreite ändern");
+        _furnitureDepth = FurnitureSpin("Tiefe", (f, v) => f with { Depth = v }, "Möbeltiefe ändern");
+        _furnitureHeight = FurnitureSpin("Höhe", (f, v) => f with { Height = v }, "Möbelhöhe ändern");
+        _furnitureBox.AddChild(new Label { Text = "Drehung (gegen den Uhrzeigersinn)" });
+        _furnitureRotation = new SpinBox
+        {
+            MinValue = -1, MaxValue = 360, Step = 1, Suffix = "°",
+            TooltipText = "Auch per Mausrad über dem Möbel: 15°-Schritte, mit Shift 1°",
+        };
+        _furnitureRotation.ValueChanged += v => EditFurniture(f => f with { Rotation = Furniture.NormalizeRotation((int)Math.Round(v)) }, "Möbel drehen");
+        _furnitureBox.AddChild(_furnitureRotation);
+        var furnitureButtons = new HBoxContainer();
+        _furnitureBox.AddChild(furnitureButtons);
+        var turn = new Button { Text = "90° drehen", TooltipText = "Q (Shift+Q: andersherum)", FocusMode = FocusModeEnum.None, SizeFlagsHorizontal = SizeFlags.ExpandFill };
+        turn.Pressed += () => _context.RotateSelectedFurniture(90);
+        var original = new Button { Text = "Originalgröße", TooltipText = "Maße aus dem Katalog bzw. dem 3D-Modell", FocusMode = FocusModeEnum.None, SizeFlagsHorizontal = SizeFlags.ExpandFill };
+        original.Pressed += () =>
+        {
+            if (_context.SelectedFurniture is not { } f) return;
+            var (w, d, h) = _furnitureTool.DefaultSize(f.Type);
+            EditFurniture(x => x with { Width = w, Depth = d, Height = h }, "Originalgröße");
+        };
+        furnitureButtons.AddChild(turn);
+        furnitureButtons.AddChild(original);
+
+        _libraryBox = new VBoxContainer { SizeFlagsVertical = SizeFlags.ExpandFill };
+        box.AddChild(_libraryBox);
+        _library = new Tree
+        {
+            HideRoot = true, SizeFlagsVertical = SizeFlags.ExpandFill, CustomMinimumSize = new Vector2(0, 300),
+            FocusMode = FocusModeEnum.None,
+            TooltipText = "Auswählen und im Grundriss klicken – oder in den Grundriss ziehen",
+        };
+        _library.ItemMouseSelected += (_, _) =>
+        {
+            if (_library.GetSelected()?.GetMetadata(0).AsString() is { Length: > 0 } type) _furnitureTool.Type = type;
+        };
+        _library.SetDragForwarding(Callable.From<Vector2, Variant>(LibraryDragData), Callable.From<Vector2, Variant, bool>((_, _) => false),
+            Callable.From<Vector2, Variant>((_, _) => { }));
+        _libraryBox.AddChild(_library);
+        var import = new Button { Text = "Eigenes Modell importieren …", FocusMode = FocusModeEnum.None, TooltipText = "3D-Modell im glTF-Binärformat (.glb), z. B. aus Blender oder SketchUp-Export" };
+        import.Pressed += ImportModel;
+        _libraryBox.AddChild(import);
+        _libraryBox.AddChild(new Label
+        {
+            Text = "Eigene Modelle liegen in der Möbel-Bibliothek und stehen in allen Projekten zur Verfügung.",
+            AutowrapMode = TextServer.AutowrapMode.WordSmart, Modulate = new Color(1, 1, 1, 0.6f),
+        });
+        FillLibrary();
+
         _levelBox = new VBoxContainer();
         box.AddChild(_levelBox);
         _levelBox.AddChild(new Label { Text = "Geschossname" });
@@ -204,6 +270,91 @@ public partial class PropertiesPanel : PanelContainer
         _levelBox.AddChild(_levelDelete);
 
         Refresh();
+    }
+
+    /// <summary>With the furniture tool active and nothing selected, the panel shows the furniture library.</summary>
+    public bool ShowLibrary
+    {
+        get => _showLibrary;
+        set
+        {
+            _showLibrary = value;
+            Refresh();
+        }
+    }
+
+    private void FillLibrary()
+    {
+        if (_library is null) return;
+        _library.Clear();
+        var root = _library.CreateItem();
+        void Category(string name, IEnumerable<(string Type, string Name)> items)
+        {
+            var list = items.ToList();
+            if (list.Count == 0) return;
+            var header = _library.CreateItem(root);
+            header.SetText(0, name);
+            header.SetSelectable(0, false);
+            header.SetCustomColor(0, new Color(1, 1, 1, 0.6f));
+            foreach (var (type, label) in list)
+            {
+                var item = _library.CreateItem(header);
+                item.SetText(0, label);
+                item.SetMetadata(0, type);
+            }
+        }
+        foreach (var group in FurnitureCatalog.All.GroupBy(t => t.Category))
+            Category(group.Key, group.Select(t => (t.Key, $"{t.Name}  ({t.Width / 10} × {t.Depth / 10})")));
+        Category("Eigene Modelle", _models.Models.Select(m => (Furniture.ImportedPrefix + m, Path.GetFileNameWithoutExtension(m))));
+    }
+
+    private Variant LibraryDragData(Vector2 at)
+    {
+        if (_library.GetItemAtPosition(at)?.GetMetadata(0).AsString() is not { Length: > 0 } type) return default;
+        _library.SetDragPreview(new Label { Text = FurnitureTool.Name(type) });
+        return type;
+    }
+
+    private void ImportModel()
+    {
+        var dialog = new FileDialog
+        {
+            FileMode = FileDialog.FileModeEnum.OpenFile, Access = FileDialog.AccessEnum.Filesystem,
+            UseNativeDialog = true, Title = "3D-Modell importieren", Filters = ["*.glb ; glTF-Binärdatei"],
+        };
+        dialog.FileSelected += path =>
+        {
+            try
+            {
+                var name = _models.Import(path);
+                _furnitureTool.Type = Furniture.ImportedPrefix + name;
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+            {
+                var error = new AcceptDialog { Title = "Import fehlgeschlagen", DialogText = e.Message };
+                AddChild(error);
+                error.PopupCentered();
+            }
+            dialog.QueueFree();
+        };
+        dialog.Canceled += dialog.QueueFree;
+        AddChild(dialog);
+        dialog.PopupCentered(new Vector2I(800, 500));
+    }
+
+    private SpinBox FurnitureSpin(string label, Func<Furniture, int, Furniture> change, string description)
+    {
+        _furnitureBox.AddChild(new Label { Text = label });
+        var spin = new SpinBox { MinValue = Furniture.MinSize, MaxValue = Furniture.MaxSize, Step = 10, Suffix = "mm" };
+        spin.ValueChanged += v => EditFurniture(f => change(f, (int)Math.Round(v)), description);
+        _furnitureBox.AddChild(spin);
+        return spin;
+    }
+
+    private void EditFurniture(Func<Furniture, Furniture> change, string description)
+    {
+        if (_updating || _context.SelectedFurniture is not { } f) return;
+        if (!_context.Stack.Execute(new SetFurnitureCommand(_context.Project, _context.LevelId, change(f), description))) Refresh();
     }
 
     /// <summary>Puts the keyboard focus into the room name field (double click on a room).</summary>
@@ -269,6 +420,8 @@ public partial class PropertiesPanel : PanelContainer
         _stairBox.Visible = false;
         _levelBox.Visible = false;
         _roofBox.Visible = false;
+        _furnitureBox.Visible = false;
+        _libraryBox.Visible = false;
         _toRoof.Visible = false;
         _thicknessBox.Visible = true;
         _thicknessLabel.Text = "Wanddicke für neue Wände";
@@ -288,6 +441,27 @@ public partial class PropertiesPanel : PanelContainer
             _toRoof.Visible = true;
             _toRoof.ButtonPressed = wall.ToRoof;
             if (wall.ToRoof && _context.Roofs.Count == 0) _info.Text += "\nBis unters Dach wirkt erst unter einem Dach (Werkzeug A).";
+        }
+        else if (_context.SelectedFurniture is { } furniture)
+        {
+            _title.Text = furniture.DisplayName;
+            _furnitureBox.Visible = true;
+            _thicknessBox.Visible = false;
+            _furnitureWidth.Value = furniture.Width;
+            _furnitureDepth.Value = furniture.Depth;
+            _furnitureHeight.Value = furniture.Height;
+            _furnitureRotation.Value = furniture.Rotation;
+            _info.Text = furniture.IsImported && !_models.Models.Contains(furniture.ModelFile!, StringComparer.OrdinalIgnoreCase)
+                ? $"⚠ Modell „{furniture.ModelFile}“ fehlt in der Möbel-Bibliothek – es wird als Kiste gezeigt."
+                : furniture.IsImported ? "Eigenes Modell" : FurnitureCatalog.Find(furniture.Type)?.Category ?? "";
+        }
+        else if (_showLibrary)
+        {
+            _title.Text = "Möbel";
+            _info.Text = "";
+            _libraryBox.Visible = true;
+            _thicknessBox.Visible = false;
+            if (_furnitureTool.Type is null) _library.DeselectAll();
         }
         else if (_context.SelectedRoof is { } roof)
         {
