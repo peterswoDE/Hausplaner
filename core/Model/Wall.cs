@@ -12,8 +12,9 @@ public enum WallAlign { Center, Left, Right }
 /// (gable triangles, the high side of a shed roof, knee walls).</param>
 /// <param name="Align">Side of the axis the body lies on; with Left/Right a thicker wall grows to that side only,
 /// so the other face stays flush.</param>
+/// <param name="Locked">„Fixiert“: the wall and its nodes cannot be moved (protection against accidental dragging).</param>
 public sealed record Wall(string Id, string A, string B, int Thickness, int? Height = null, bool LoadBearing = false, bool ToRoof = false,
-    WallAlign Align = WallAlign.Center)
+    WallAlign Align = WallAlign.Center, bool Locked = false)
 {
     public const int DefaultExteriorThickness = 240;
     public const int DefaultInteriorThickness = 115;

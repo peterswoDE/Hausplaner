@@ -85,6 +85,7 @@ internal sealed class WallDto
     public bool LoadBearing { get; set; } // optional, added in M6 (missing = false)
     public bool ToRoof { get; set; } // optional, added with the roof tool (missing = false)
     public WallAlign? Align { get; set; } // optional (missing = center)
+    public bool? Locked { get; set; } // optional, written only when true
 }
 
 internal sealed class OpeningDto

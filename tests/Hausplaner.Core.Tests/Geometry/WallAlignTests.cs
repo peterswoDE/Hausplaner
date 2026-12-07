@@ -145,6 +145,25 @@ public class WallAlignTests
     }
 
     [Fact]
+    public void LockedWall_AndItsNodes_CannotBeMoved_OtherWallsCan()
+    {
+        var plan = new Plan();
+        plan.Wall(0, 0, 4000, 0);
+        plan.Wall(4000, 0, 4000, 3000);
+        plan.Wall(0, 5000, 4000, 5000);
+        var locked = plan.WallBetween(0, 0, 4000, 0);
+        Assert.True(plan.Stack.Execute(new SetWallLockedCommand(plan.Project, plan.Level.Id, [locked.Id], true)));
+
+        Assert.False(plan.Stack.Execute(new MoveNodesCommand(plan.Project, plan.Level.Id, [locked.A, locked.B], new Point2(0, 500))));
+        Assert.False(plan.Stack.Execute(new MoveNodesCommand(plan.Project, plan.Level.Id, [plan.Node(4000, 0).Id], new Point2(100, 0))));
+        Assert.True(plan.Stack.Execute(new MoveNodesCommand(plan.Project, plan.Level.Id, [plan.Node(0, 5000).Id], new Point2(0, 100))));
+        Assert.True(plan.HasWall(0, 0, 4000, 0));
+
+        var loaded = ProjectSerializer.Deserialize(ProjectSerializer.Serialize(plan.Project));
+        Assert.Single(loaded.Levels[0].Walls, w => w.Locked);
+    }
+
+    [Fact]
     public void SetAlign_IsUndoable()
     {
         var plan = new Plan();

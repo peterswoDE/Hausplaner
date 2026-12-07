@@ -68,6 +68,7 @@ public sealed class MoveNodesCommand(Project project, string levelId, IReadOnlyC
     {
         if (delta == default || nodeIds.Count == 0) return false;
         var ids = nodeIds.ToHashSet();
+        if (level.WallList.Exists(w => w.Locked && (ids.Contains(w.A) || ids.Contains(w.B)))) return false; // fixed walls stay
         var nodes = level.NodeList;
         for (var i = 0; i < nodes.Count; i++)
         {
@@ -110,6 +111,26 @@ public sealed class DeleteElementsCommand(
         removed += level.FurnitureList.RemoveAll(f => furniture.Contains(f.Id));
         if (ends.Count > 0) Geometry.WallGraph.MergeCollinear(level, ends);
         return removed > 0;
+    }
+}
+
+/// <summary>Locks walls against moving („Fixiert“) or releases them.</summary>
+public sealed class SetWallLockedCommand(Project project, string levelId, IReadOnlyCollection<string> wallIds, bool locked)
+    : LevelEditCommand(project, levelId)
+{
+    public override string Description => locked ? "Wand fixieren" : "Wand lösen";
+
+    protected override bool Apply(Level level)
+    {
+        var changed = false;
+        var walls = level.WallList;
+        for (var i = 0; i < walls.Count; i++)
+        {
+            if (!wallIds.Contains(walls[i].Id) || walls[i].Locked == locked) continue;
+            walls[i] = walls[i] with { Locked = locked };
+            changed = true;
+        }
+        return changed;
     }
 }
 

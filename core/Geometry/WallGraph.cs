@@ -45,7 +45,8 @@ internal static class WallGraph
                 var walls = level.WallsAt(node.Id).ToList();
                 if (walls.Count != 2) continue;
                 var (w1, w2) = (walls[0], walls[1]);
-                if (w1.Thickness != w2.Thickness || w1.Height != w2.Height || w1.LoadBearing != w2.LoadBearing || w1.ToRoof != w2.ToRoof) continue;
+                if (w1.Thickness != w2.Thickness || w1.Height != w2.Height || w1.LoadBearing != w2.LoadBearing || w1.ToRoof != w2.ToRoof
+                    || w1.Locked != w2.Locked) continue;
                 // Alignment seen along the joined wall (a → node → b) must match.
                 var align = w1.A == w1.Other(node.Id) ? w1.Align : Wall.Reverse(w1.Align);
                 if (align != (w2.A == node.Id ? w2.Align : Wall.Reverse(w2.Align))) continue;
