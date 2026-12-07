@@ -4,14 +4,14 @@ using Hausplaner.Core.Model;
 namespace Hausplaner.Core.Commands;
 
 /// <summary>Adds a straight wall; it connects to existing nodes and splits walls it touches or crosses.</summary>
-public sealed class AddWallCommand(Project project, string levelId, Point2 start, Point2 end, int thickness)
+public sealed class AddWallCommand(Project project, string levelId, Point2 start, Point2 end, int thickness, bool loadBearing = false)
     : LevelEditCommand(project, levelId)
 {
     public override string Description => "Wand zeichnen";
 
-    protected override bool Apply(Level level) => AddWalls(level, [(start, end)], thickness);
+    protected override bool Apply(Level level) => AddWalls(level, [(start, end)], thickness, loadBearing);
 
-    internal static bool AddWalls(Level level, IEnumerable<(Point2 Start, Point2 End)> segments, int thickness)
+    internal static bool AddWalls(Level level, IEnumerable<(Point2 Start, Point2 End)> segments, int thickness, bool loadBearing = false)
     {
         if (thickness <= 0) return false;
         var added = false;
@@ -20,7 +20,7 @@ public sealed class AddWallCommand(Project project, string levelId, Point2 start
             if (start == end) continue;
             var a = NodeAt(level, start);
             var b = NodeAt(level, end);
-            level.WallList.Add(new Wall(level.NewId("w"), a, b, thickness));
+            level.WallList.Add(new Wall(level.NewId("w"), a, b, thickness, LoadBearing: loadBearing));
             added = true;
         }
         return added;
@@ -28,7 +28,7 @@ public sealed class AddWallCommand(Project project, string levelId, Point2 start
 }
 
 /// <summary>Room tool: a rectangle of four walls between two opposite corners; joins existing walls like single walls.</summary>
-public sealed class AddRectangleCommand(Project project, string levelId, Point2 corner1, Point2 corner2, int thickness)
+public sealed class AddRectangleCommand(Project project, string levelId, Point2 corner1, Point2 corner2, int thickness, bool loadBearing = false)
     : LevelEditCommand(project, levelId)
 {
     public override string Description => "Raum zeichnen";
@@ -40,7 +40,7 @@ public sealed class AddRectangleCommand(Project project, string levelId, Point2 
         var b = new Point2(corner2.X, corner1.Y);
         var c = corner2;
         var d = new Point2(corner1.X, corner2.Y);
-        return AddWallCommand.AddWalls(level, [(a, b), (b, c), (c, d), (d, a)], thickness);
+        return AddWallCommand.AddWalls(level, [(a, b), (b, c), (c, d), (d, a)], thickness, loadBearing);
     }
 }
 
@@ -68,7 +68,8 @@ public sealed class MoveNodesCommand(Project project, string levelId, IReadOnlyC
 /// <summary>Deletes walls, nodes (a deleted node takes its walls with it) and floor zones.</summary>
 public sealed class DeleteElementsCommand(
     Project project, string levelId, IReadOnlyCollection<string> wallIds, IReadOnlyCollection<string> nodeIds,
-    IReadOnlyCollection<string>? zoneIds = null, IReadOnlyCollection<string>? openingIds = null)
+    IReadOnlyCollection<string>? zoneIds = null, IReadOnlyCollection<string>? openingIds = null,
+    IReadOnlyCollection<string>? stairIds = null)
     : LevelEditCommand(project, levelId)
 {
     public override string Description => "Löschen";
@@ -79,10 +80,12 @@ public sealed class DeleteElementsCommand(
         var nodes = nodeIds.ToHashSet();
         var zones = (zoneIds ?? []).ToHashSet();
         var openings = (openingIds ?? []).ToHashSet();
+        var stairs = (stairIds ?? []).ToHashSet();
         var removed = level.WallList.RemoveAll(w => walls.Contains(w.Id) || nodes.Contains(w.A) || nodes.Contains(w.B));
         removed += level.NodeList.RemoveAll(n => nodes.Contains(n.Id));
         removed += level.FloorZoneList.RemoveAll(z => zones.Contains(z.Id));
         removed += level.OpeningList.RemoveAll(o => openings.Contains(o.Id)); // openings of deleted walls go in Normalize
+        removed += level.StairList.RemoveAll(s => stairs.Contains(s.Id));
         return removed > 0;
     }
 }
@@ -100,6 +103,22 @@ public sealed class SetWallThicknessCommand(Project project, string levelId, IRe
         var walls = level.WallList;
         for (var i = 0; i < walls.Count; i++)
             if (ids.Contains(walls[i].Id)) walls[i] = walls[i] with { Thickness = thickness };
+        return true;
+    }
+}
+
+/// <summary>Marks walls as load-bearing or not.</summary>
+public sealed class SetWallLoadBearingCommand(Project project, string levelId, IReadOnlyCollection<string> wallIds, bool loadBearing)
+    : LevelEditCommand(project, levelId)
+{
+    public override string Description => loadBearing ? "Als tragend markieren" : "Als nicht tragend markieren";
+
+    protected override bool Apply(Level level)
+    {
+        var ids = wallIds.ToHashSet();
+        var walls = level.WallList;
+        for (var i = 0; i < walls.Count; i++)
+            if (ids.Contains(walls[i].Id)) walls[i] = walls[i] with { LoadBearing = loadBearing };
         return true;
     }
 }

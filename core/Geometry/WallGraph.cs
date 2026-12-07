@@ -28,6 +28,36 @@ internal static class WallGraph
         CleanUpOpenings(level);
     }
 
+    /// <summary>
+    /// Joins two walls that meet in a node with no other wall when they are collinear and alike (thickness, height,
+    /// load-bearing) and carry no openings. Used when copying walls into a new storey, where split points are meaningless.
+    /// </summary>
+    internal static void MergeCollinear(Level level)
+    {
+        var merged = true;
+        while (merged)
+        {
+            merged = false;
+            foreach (var node in level.NodeList.ToList())
+            {
+                var walls = level.WallsAt(node.Id).ToList();
+                if (walls.Count != 2) continue;
+                var (w1, w2) = (walls[0], walls[1]);
+                if (w1.Thickness != w2.Thickness || w1.Height != w2.Height || w1.LoadBearing != w2.LoadBearing) continue;
+                if (level.OpeningList.Exists(o => o.WallId == w1.Id || o.WallId == w2.Id)) continue;
+                var a = level.GetNode(w1.Other(node.Id)).Position;
+                var b = level.GetNode(w2.Other(node.Id)).Position;
+                if (Point2.Cross(node.Position - a, b - node.Position) != 0 || Point2.Dot(node.Position - a, b - node.Position) <= 0) continue;
+                var i = level.WallList.IndexOf(w1);
+                level.WallList[i] = w1 with { A = w1.Other(node.Id), B = w2.Other(node.Id) };
+                level.WallList.Remove(w2);
+                level.NodeList.Remove(node);
+                merged = true;
+                break;
+            }
+        }
+    }
+
     private static void CleanUpOpenings(Level level)
     {
         var openings = level.OpeningList;

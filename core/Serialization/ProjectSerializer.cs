@@ -102,7 +102,14 @@ public static class ProjectSerializer
             WallHeight = level.WallHeight,
             SlabThickness = level.SlabThickness,
             Nodes = level.Nodes.Select(n => new NodeDto { Id = n.Id, X = n.X, Y = n.Y }).ToList(),
-            Walls = level.Walls.Select(w => new WallDto { Id = w.Id, A = w.A, B = w.B, Thickness = w.Thickness, Height = w.Height }).ToList(),
+            Walls = level.Walls.Select(w => new WallDto
+            {
+                Id = w.Id, A = w.A, B = w.B, Thickness = w.Thickness, Height = w.Height, LoadBearing = w.LoadBearing,
+            }).ToList(),
+            Stairs = level.Stairs.Select(s => new StairDto
+            {
+                Id = s.Id, Path = s.Path.Select(p => new PointDto { X = p.X, Y = p.Y }).ToList(), Width = s.Width,
+            }).ToList(),
             Openings = level.Openings.Select(o => new OpeningDto
             {
                 Id = o.Id, WallId = o.WallId, Kind = o.Kind, Offset = o.Offset, Width = o.Width, Height = o.Height,
@@ -148,7 +155,7 @@ public static class ProjectSerializer
                 if (level.FindNode(w.A) is null || level.FindNode(w.B) is null)
                     throw new ProjectFormatException($"Wand '{w.Id}' verweist auf einen unbekannten Knoten.");
                 if (w.Thickness <= 0) throw new ProjectFormatException($"Wand '{w.Id}' hat keine gültige Dicke.");
-                level.WallList.Add(new Wall(w.Id, w.A, w.B, w.Thickness, w.Height));
+                level.WallList.Add(new Wall(w.Id, w.A, w.B, w.Thickness, w.Height, w.LoadBearing));
             }
             foreach (var o in l.Openings)
             {
@@ -164,6 +171,14 @@ public static class ProjectSerializer
                 Unique(ids, z.Id, "Bodenzone");
                 level.FloorZoneList.Add(new FloorZone(z.Id, z.Polygon.Select(p => new Point2(p.X, p.Y)).ToArray(),
                     z.HeightOffset, z.Material, z.EdgeStyle));
+            }
+            foreach (var st in l.Stairs ?? [])
+            {
+                Unique(ids, st.Id, "Treppe");
+                var path = st.Path.Select(p => new Point2(p.X, p.Y)).ToArray();
+                if (StairLayout.Validate(path, st.Width) is { } reason)
+                    throw new ProjectFormatException($"Treppe '{st.Id}' ist ungültig: {reason}");
+                level.StairList.Add(new Stair(st.Id, path, st.Width));
             }
             foreach (var r in l.RoomInfos)
             {

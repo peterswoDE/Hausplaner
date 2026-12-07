@@ -57,12 +57,16 @@ public static class FloorLayout
         return null;
     }
 
-    public static IReadOnlyList<RoomFloor> ComputeAll(IReadOnlyList<Room> rooms, Level level, ProjectSettings settings) =>
-        rooms.Select(r => Compute(r, level.FloorZones, settings)).ToList();
+    /// <param name="holes">Openings in the floor (stairs from the level below), cut out of every room.</param>
+    public static IReadOnlyList<RoomFloor> ComputeAll(IReadOnlyList<Room> rooms, Level level, ProjectSettings settings,
+        IReadOnlyList<PointD[]>? holes = null) =>
+        rooms.Select(r => Compute(r, level.FloorZones, settings, holes)).ToList();
 
-    public static RoomFloor Compute(Room room, IReadOnlyList<FloorZone> zones, ProjectSettings settings)
+    public static RoomFloor Compute(Room room, IReadOnlyList<FloorZone> zones, ProjectSettings settings, IReadOnlyList<PointD[]>? holes = null)
     {
         var floor = ToPaths(room.Floor);
+        if (holes is { Count: > 0 })
+            floor = Clipper.Difference(floor, Clipper.Union(ToPaths(holes), FillRule.NonZero), FillRule.NonZero, Precision);
         var regions = new List<Work>();
         var covered = new CPathsD();
         for (var i = zones.Count - 1; i >= 0; i--)

@@ -8,6 +8,7 @@ public sealed class Level
     private List<RoomInfo> _roomInfos = new();
     private List<Opening> _openings = new();
     private List<FloorZone> _floorZones = new();
+    private List<Stair> _stairs = new();
     private int _idCounter;
 
     public Level(string id) => Id = id;
@@ -23,6 +24,7 @@ public sealed class Level
     public IReadOnlyList<RoomInfo> RoomInfos => _roomInfos;
     public IReadOnlyList<Opening> Openings => _openings;
     public IReadOnlyList<FloorZone> FloorZones => _floorZones;
+    public IReadOnlyList<Stair> Stairs => _stairs;
 
     public WallNode? FindNode(string nodeId) => _nodes.Find(n => n.Id == nodeId);
 
@@ -35,6 +37,8 @@ public sealed class Level
 
     public Opening? FindOpening(string openingId) => _openings.Find(o => o.Id == openingId);
 
+    public Stair? FindStair(string stairId) => _stairs.Find(s => s.Id == stairId);
+
     public IEnumerable<Wall> WallsAt(string nodeId) => _walls.Where(w => w.A == nodeId || w.B == nodeId);
 
     internal List<WallNode> NodeList => _nodes;
@@ -42,6 +46,7 @@ public sealed class Level
     internal List<RoomInfo> RoomInfoList => _roomInfos;
     internal List<Opening> OpeningList => _openings;
     internal List<FloorZone> FloorZoneList => _floorZones;
+    internal List<Stair> StairList => _stairs;
 
     /// <summary>Returns an id with the given prefix that is not used by any node or wall of this level.</summary>
     internal string NewId(string prefix)
@@ -50,13 +55,13 @@ public sealed class Level
         {
             var id = $"{prefix}{++_idCounter}";
             if (!_nodes.Exists(n => n.Id == id) && !_walls.Exists(w => w.Id == id) && !_roomInfos.Exists(r => r.Id == id)
-                && !_openings.Exists(o => o.Id == id) && !_floorZones.Exists(z => z.Id == id))
+                && !_openings.Exists(o => o.Id == id) && !_floorZones.Exists(z => z.Id == id) && !_stairs.Exists(s => s.Id == id))
                 return id;
         }
     }
 
     internal LevelGeometry Capture() =>
-        new(_nodes.ToArray(), _walls.ToArray(), _roomInfos.ToArray(), _openings.ToArray(), _floorZones.ToArray());
+        new(_nodes.ToArray(), _walls.ToArray(), _roomInfos.ToArray(), _openings.ToArray(), _floorZones.ToArray(), _stairs.ToArray());
 
     internal void Restore(LevelGeometry geometry)
     {
@@ -65,13 +70,17 @@ public sealed class Level
         _roomInfos = geometry.RoomInfos.ToList();
         _openings = geometry.Openings.ToList();
         _floorZones = geometry.FloorZones.ToList();
+        _stairs = geometry.Stairs.ToList();
     }
 }
 
 /// <summary>Immutable snapshot of a level's content, used for undo/redo.</summary>
-internal sealed record LevelGeometry(WallNode[] Nodes, Wall[] Walls, RoomInfo[] RoomInfos, Opening[] Openings, FloorZone[] FloorZones)
+internal sealed record LevelGeometry(
+    WallNode[] Nodes, Wall[] Walls, RoomInfo[] RoomInfos, Opening[] Openings, FloorZone[] FloorZones, Stair[] Stairs)
 {
     public bool SameAs(LevelGeometry other) =>
         Nodes.SequenceEqual(other.Nodes) && Walls.SequenceEqual(other.Walls) && RoomInfos.SequenceEqual(other.RoomInfos)
-        && Openings.SequenceEqual(other.Openings) && FloorZones.SequenceEqual(other.FloorZones);
+        && Openings.SequenceEqual(other.Openings) && FloorZones.SequenceEqual(other.FloorZones)
+        && Stairs.Count() == other.Stairs.Length && Stairs.Zip(other.Stairs).All(p => p.First.Id == p.Second.Id
+            && p.First.Width == p.Second.Width && p.First.Path.SequenceEqual(p.Second.Path));
 }

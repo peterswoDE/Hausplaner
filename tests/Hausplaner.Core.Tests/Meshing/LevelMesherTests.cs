@@ -288,4 +288,23 @@ public class LevelMesherTests
         Assert.DoesNotContain(meshes, m => m.MaterialKey is MaterialKeys.Frame or MaterialKeys.DoorLeaf);
         Assert.All(meshes, AssertWellFormed);
     }
+
+    [Fact]
+    public void Slab_CoversTheLevelMinusStairOpening_AtTheTopOfTheWalls()
+    {
+        var plan = new Plan();
+        plan.Rect(0, 0, 6000, 5000, 200);
+        plan.Stack.Execute(new AddStairCommand(plan.Project, plan.Level.Id, [new(1000, 1000), new(4920, 1000)], 1000));
+
+        var slab = SlabMesher.Build(plan.Level, plan.Project.Settings);
+
+        AssertWellFormed(slab);
+        Assert.Equal(6.2 * 5.2 - 3.92 * 1.0, AreaFacing(slab, new Vec3(0, -1, 0)), 3);
+        Assert.Equal(2.5f, slab.Positions.Min(p => p.Y), 4);
+        Assert.Equal(2.695f, slab.Positions.Max(p => p.Y), 4);
+
+        var stair = Build(plan).Single(m => m.MaterialKey == MaterialKeys.Stair);
+        AssertWellFormed(stair);
+        Assert.Equal(14 * 0.18f, stair.Positions.Max(p => p.Y), 3);
+    }
 }

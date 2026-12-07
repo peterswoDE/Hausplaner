@@ -11,12 +11,14 @@ namespace Hausplaner.Core.Meshing;
 /// </summary>
 public static class LevelMesher
 {
+    /// <param name="floorHoles">Openings in this level's floor (stairs coming up from below).</param>
     public static IReadOnlyList<MeshData> Build(Level level, ProjectSettings? settings = null, WallFootprint? footprint = null,
-        IReadOnlyList<Room>? rooms = null, IReadOnlyList<RoomFloor>? floors = null)
+        IReadOnlyList<Room>? rooms = null, IReadOnlyList<RoomFloor>? floors = null, IReadOnlyList<PointD[]>? floorHoles = null)
     {
+        settings ??= new ProjectSettings();
         footprint ??= WallOutlines.Compute(level);
         rooms ??= RoomDetection.Detect(level, footprint);
-        floors ??= FloorLayout.ComputeAll(rooms, level, settings ?? new ProjectSettings());
+        floors ??= FloorLayout.ComputeAll(rooms, level, settings, floorHoles);
         var baseMm = (double)level.Elevation;
         var result = new List<MeshData>();
         var cut = new MeshBuilder($"{level.Name}_Wandoberkante", MaterialKeys.WallCut);
@@ -53,6 +55,8 @@ public static class LevelMesher
         }
         if (!joints.IsEmpty) result.Add(joints.Build());
         if (!cut.IsEmpty) result.Add(cut.Build());
+
+        foreach (var stair in level.Stairs) result.Add(StairMesher.Build(level, StairLayout.Compute(stair, level, settings)));
 
         var unnamed = 0;
         foreach (var floor in floors)

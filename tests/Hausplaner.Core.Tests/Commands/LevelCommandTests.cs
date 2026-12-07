@@ -1,0 +1,99 @@
+using Hausplaner.Core.Commands;
+using Hausplaner.Core.Model;
+
+namespace Hausplaner.Core.Tests.Commands;
+
+public class LevelCommandTests
+{
+    [Fact]
+    public void AddLevel_StacksOnTop_CopiesOnlyLoadBearingWalls()
+    {
+        var plan = new Plan();
+        plan.Stack.Execute(new AddRectangleCommand(plan.Project, plan.Level.Id, new(0, 0), new(8000, 5000), 240, loadBearing: true));
+        plan.Wall(3000, 0, 3000, 5000, 115); // interior, not load-bearing
+        var cmd = new AddLevelCommand(plan.Project);
+
+        Assert.True(plan.Stack.Execute(cmd));
+
+        var og = plan.Project.GetLevel(cmd.NewLevelId!);
+        Assert.Equal(("OG", 2700), (og.Name, og.Elevation));
+        Assert.Equal(4, og.Walls.Count);
+        Assert.All(og.Walls, w => Assert.True(w.LoadBearing && w.Thickness == 240));
+        Assert.Equal(plan.Level.Nodes.Where(n => n.X != 3000).Select(n => n.Position).OrderBy(p => p.X).ThenBy(p => p.Y),
+            og.Nodes.Select(n => n.Position).OrderBy(p => p.X).ThenBy(p => p.Y));
+
+        plan.Stack.Undo();
+        Assert.Single(plan.Project.Levels);
+        plan.Stack.Redo();
+        Assert.Same(og, plan.Project.Levels[1]);
+    }
+
+    [Fact]
+    public void ThirdLevel_IsNamedSecondUpperFloor()
+    {
+        var plan = new Plan();
+        plan.Stack.Execute(new AddLevelCommand(plan.Project));
+        plan.Stack.Execute(new AddLevelCommand(plan.Project));
+
+        Assert.Equal(new[] { "EG", "OG", "2. OG" }, plan.Project.Levels.Select(l => l.Name));
+        Assert.Equal(new[] { 0, 2700, 5400 }, plan.Project.Levels.Select(l => l.Elevation));
+    }
+
+    [Fact]
+    public void ChangingHeights_RestacksLevelsAbove_UndoRestores()
+    {
+        var plan = new Plan();
+        plan.Stack.Execute(new AddLevelCommand(plan.Project));
+        plan.Stack.Execute(new AddLevelCommand(plan.Project));
+
+        plan.Stack.Execute(new SetLevelCommand(plan.Project, plan.Level.Id, wallHeight: 2750, slabThickness: 250));
+
+        Assert.Equal(new[] { 0, 3000, 5700 }, plan.Project.Levels.Select(l => l.Elevation));
+        plan.Stack.Undo();
+        Assert.Equal(new[] { 0, 2700, 5400 }, plan.Project.Levels.Select(l => l.Elevation));
+        Assert.Equal(2500, plan.Level.WallHeight);
+    }
+
+    [Fact]
+    public void Rename_RejectsEmptyName()
+    {
+        var plan = new Plan();
+        Assert.True(plan.Stack.Execute(new SetLevelCommand(plan.Project, plan.Level.Id, name: " Erdgeschoss ")));
+        Assert.Equal("Erdgeschoss", plan.Level.Name);
+        Assert.False(plan.Stack.Execute(new SetLevelCommand(plan.Project, plan.Level.Id, name: "  ")));
+    }
+
+    [Fact]
+    public void DeleteLevel_KeepsTheLastOne_LevelsAboveMoveDown()
+    {
+        var plan = new Plan();
+        Assert.False(plan.Stack.Execute(new DeleteLevelCommand(plan.Project, plan.Level.Id)));
+        plan.Stack.Execute(new AddLevelCommand(plan.Project));
+        plan.Stack.Execute(new AddLevelCommand(plan.Project));
+        var og = plan.Project.Levels[1];
+
+        plan.Stack.Execute(new DeleteLevelCommand(plan.Project, og.Id));
+
+        Assert.Equal(new[] { 0, 2700 }, plan.Project.Levels.Select(l => l.Elevation));
+        plan.Stack.Execute(new DeleteLevelCommand(plan.Project, plan.Level.Id));
+        Assert.Equal(0, plan.Project.Levels[0].Elevation);
+        plan.Stack.Undo();
+        plan.Stack.Undo();
+        Assert.Equal(new[] { "EG", "OG", "2. OG" }, plan.Project.Levels.Select(l => l.Name));
+        Assert.Equal(new[] { 0, 2700, 5400 }, plan.Project.Levels.Select(l => l.Elevation));
+    }
+
+    [Fact]
+    public void SetLoadBearing()
+    {
+        var plan = new Plan();
+        plan.Wall(0, 0, 4000, 0);
+        var id = plan.Level.Walls[0].Id;
+
+        plan.Stack.Execute(new SetWallLoadBearingCommand(plan.Project, plan.Level.Id, [id], true));
+
+        Assert.True(plan.Level.Walls[0].LoadBearing);
+        plan.Stack.Undo();
+        Assert.False(plan.Level.Walls[0].LoadBearing);
+    }
+}

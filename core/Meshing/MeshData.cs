@@ -37,4 +37,7 @@ public static class MaterialKeys
     public const string Frame = "frame";
     public const string Glass = "glass";
     public const string DoorLeaf = "door";
+    /// <summary>Ceiling slab between storeys.</summary>
+    public const string Slab = "slab";
+    public const string Stair = "stair";
 }

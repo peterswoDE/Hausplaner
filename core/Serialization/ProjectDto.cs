@@ -31,6 +31,14 @@ internal sealed class LevelDto
     public List<OpeningDto> Openings { get; set; } = new();
     public List<FloorZoneDto> FloorZones { get; set; } = new();
     public List<RoomInfoDto> RoomInfos { get; set; } = new();
+    public List<StairDto> Stairs { get; set; } = new(); // optional, added in M6
+}
+
+internal sealed class StairDto
+{
+    public string Id { get; set; } = "";
+    public List<PointDto> Path { get; set; } = new();
+    public int Width { get; set; }
 }
 
 internal sealed class NodeDto
@@ -47,6 +55,7 @@ internal sealed class WallDto
     public string B { get; set; } = "";
     public int Thickness { get; set; }
     public int? Height { get; set; }
+    public bool LoadBearing { get; set; } // optional, added in M6 (missing = false)
 }
 
 internal sealed class OpeningDto

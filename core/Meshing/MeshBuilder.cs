@@ -72,6 +72,24 @@ internal sealed class MeshBuilder(string name, string materialKey)
         top.HorizontalTriangles(Triangulation.Triangulate([polygon]), topMm);
     }
 
+    /// <summary>Vertical faces along a plan path (outer counter-clockwise or hole clockwise), facing out of the solid.</summary>
+    public void Sides(PointD[] path, double bottomMm, double topMm)
+    {
+        var u = 0f;
+        for (var i = 0; i < path.Length; i++)
+        {
+            var p = path[i];
+            var q = path[(i + 1) % path.Length];
+            var len = (float)(PointD.Distance(p, q) / 1000);
+            if (len < 1e-6f) continue;
+            var n = Horizontal((q - p).Normalized().Right);
+            var (v0, v1) = ((float)(bottomMm / 1000), (float)(topMm / 1000));
+            QuadFacing(To3D(p, bottomMm), To3D(q, bottomMm), To3D(q, topMm), To3D(p, topMm), n,
+                new Vec2(u, v0), new Vec2(u + len, v0), new Vec2(u + len, v1), new Vec2(u, v1));
+            u += len;
+        }
+    }
+
     /// <summary>Triangle wound so that it faces <paramref name="normal"/>.</summary>
     public void TriangleFacing(Vec3 a, Vec3 b, Vec3 c, Vec3 normal, Vec2 ua, Vec2 ub, Vec2 uc)
     {

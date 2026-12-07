@@ -141,4 +141,32 @@ public class ProjectSerializerTests
         var ex = Assert.Throws<ProjectFormatException>(() => ProjectSerializer.Deserialize(json));
         Assert.Contains("unbekannte Wand", ex.Message);
     }
+
+    [Fact]
+    public void LevelsStairsAndLoadBearing_RoundTrip()
+    {
+        var plan = new Plan();
+        plan.Stack.Execute(new AddRectangleCommand(plan.Project, plan.Level.Id, new(0, 0), new(6000, 5000), 240, loadBearing: true));
+        plan.Stack.Execute(new AddStairCommand(plan.Project, plan.Level.Id, [new(1000, 1000), new(3000, 1000), new(3000, 3240)], 1000));
+        plan.Stack.Execute(new AddLevelCommand(plan.Project));
+
+        var loaded = ProjectSerializer.Deserialize(ProjectSerializer.Serialize(plan.Project));
+
+        Assert.Equal(new[] { 0, 2700 }, loaded.Levels.Select(l => l.Elevation));
+        Assert.All(loaded.Levels[0].Walls, w => Assert.True(w.LoadBearing));
+        var stair = Assert.Single(loaded.Levels[0].Stairs);
+        Assert.Equal(plan.Level.Stairs[0].Path, stair.Path);
+        Assert.Equal(1000, stair.Width);
+        Assert.Equal(4, loaded.Levels[1].Walls.Count);
+    }
+
+    [Fact]
+    public void InvalidStair_IsAFormatError()
+    {
+        var json = ProjectSerializer.Serialize(Project.CreateNew()).Replace("\"stairs\": []",
+            "\"stairs\": [ { \"id\": \"s1\", \"path\": [ { \"x\": 0, \"y\": 0 } ], \"width\": 1000 } ]");
+
+        var ex = Assert.Throws<ProjectFormatException>(() => ProjectSerializer.Deserialize(json));
+        Assert.Contains("Treppe", ex.Message);
+    }
 }
