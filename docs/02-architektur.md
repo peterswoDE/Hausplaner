@@ -65,8 +65,12 @@ Siehe `03-datenmodell.md` → Bodenzonen. Der Mesher erzeugt aus Raumfläche + Z
 Bodenflächen auf ihrer Höhe und senkrechte Stufenflächen an jeder Kante, an der sich die Höhe ändert.
 
 ### 3D aktualisieren
-`Meshing` liefert pro Geschoss `MeshData` (Positionen, Normalen, UVs, Indizes, Materialschlüssel).
-`View3D` baut daraus `ArrayMesh`es. Nur geänderte Geschosse neu bauen.
+`Meshing` liefert pro Geschoss `MeshData` (Positionen, Normalen, UVs, Indizes, Materialschlüssel, sprechender Name).
+Konvention: Meter, Y oben, `z = −Plan-Y`, Dreiecke gegen den Uhrzeigersinn von vorne (wie glTF); die App dreht die
+Indexreihenfolge für Godot um. UVs in Metern. Pro Wand ein Mesh (Seitenflächen), dazu ein Mesh für Wandstöße,
+eins für die dunkle Wandoberkante („Schnitt“) und ein Boden pro Raum auf der Netto-Bodenfläche.
+`View3D` baut daraus `ArrayMesh`es. Geändert gemeldete Geschosse (`ModelChange.LevelId`) werden neu gebaut,
+sobald die 3D-Ansicht sichtbar ist bzw. wird.
 
 ## Bibliotheken
 

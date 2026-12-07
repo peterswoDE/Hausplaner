@@ -2,6 +2,7 @@ using Godot;
 using Hausplaner.App.Editor2D;
 using Hausplaner.App.Persistence;
 using Hausplaner.App.Ui;
+using Hausplaner.App.View3D;
 using Hausplaner.Core.Model;
 using Hausplaner.Core.Serialization;
 
@@ -12,6 +13,7 @@ public partial class Main : Control
 {
     private EditorContext _context = null!;
     private FloorPlanView _view = null!;
+    private HouseView3D _view3D = null!;
     private Toolbar _toolbar = null!;
     private PropertiesPanel _panel = null!;
     private ProjectFiles _files = null!;
@@ -39,6 +41,10 @@ public partial class Main : Control
         _view = new FloorPlanView { Context = _context, SizeFlagsHorizontal = SizeFlags.ExpandFill };
         columns.AddChild(_view);
 
+        _view3D = new HouseView3D { SizeFlagsHorizontal = SizeFlags.ExpandFill, Visible = false };
+        _view3D.Init(_context);
+        columns.AddChild(_view3D);
+
         _panel = new PropertiesPanel();
         _panel.Init(_context);
         columns.AddChild(_panel);
@@ -64,6 +70,7 @@ public partial class Main : Control
         _toolbar.NewRequested += _files.New;
         _toolbar.OpenRequested += _files.Open;
         _toolbar.SaveRequested += _files.Save;
+        _toolbar.ViewToggleRequested += ToggleView;
         _context.ModelChanged += OnModelChanged;
         _context.SelectionChanged += _view.QueueRedraw;
         _context.FileStateChanged += UpdateTitle;
@@ -80,8 +87,23 @@ public partial class Main : Control
         if (file is not null) _files.Load(file);
     }
 
+    private bool Is3D => _view3D.Visible;
+
+    /// <summary>Tab: floor plan ↔ 3D. The 3D view rebuilds changed levels when it becomes visible.</summary>
+    private void ToggleView()
+    {
+        var to3D = !Is3D;
+        _tools[_activeTool].Deactivate();
+        _view.Visible = !to3D;
+        _view3D.Visible = to3D;
+        (to3D ? (Control)_view3D : _view).GrabFocus();
+        _toolbar.SetViewMode(to3D);
+        UpdateStatus();
+    }
+
     private void SetTool(ToolKind tool)
     {
+        if (Is3D) return;
         if (_tools.TryGetValue(_activeTool, out var old)) old.Deactivate();
         _activeTool = tool;
         _view.Tool = _tools[tool];
@@ -106,14 +128,30 @@ public partial class Main : Control
 
     private void UpdateStatus()
     {
+        if (Is3D)
+        {
+            _status.Text = "  3D: rechte Maustaste dreht · mittlere verschiebt · Mausrad zoomt · Pos1 zeigt alles · Tab zurück zum Grundriss";
+            return;
+        }
         var cursor = _view.CursorWorld is { } c ? $"X {Format.Metres(c.X)}   Y {Format.Metres(c.Y)}   ·   " : "";
         _status.Text = $"  {cursor}{_tools[_activeTool].Hint}";
+    }
+
+    public override void _Input(InputEvent @event)
+    {
+        // Tab is caught before the GUI uses it for focus navigation, except while typing in a text field.
+        if (@event is InputEventKey { Pressed: true, Echo: false, Keycode: Key.Tab } key && !key.CtrlPressed
+            && GetViewport().GuiGetFocusOwner() is not LineEdit)
+        {
+            ToggleView();
+            GetViewport().SetInputAsHandled();
+        }
     }
 
     public override void _UnhandledKeyInput(InputEvent @event)
     {
         if (@event is not InputEventKey { Pressed: true } key) return;
-        if (_tools[_activeTool].HandleKey(key))
+        if (!Is3D && _tools[_activeTool].HandleKey(key))
         {
             GetViewport().SetInputAsHandled();
             _view.QueueRedraw();
@@ -144,7 +182,8 @@ public partial class Main : Control
                 _files.New();
                 break;
             case Key.Home:
-                _view.FitToContent();
+                if (Is3D) _view3D.FrameAll();
+                else _view.FitToContent();
                 break;
             case Key.V when !key.CtrlPressed && !key.Echo:
                 SetTool(ToolKind.Select);

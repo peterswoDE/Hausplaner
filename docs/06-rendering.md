@@ -4,6 +4,9 @@
 - Renderer: Forward+.
 - Licht: `DirectionalLight3D` (Sonne) mit Schatten + `WorldEnvironment` mit Himmel; SSAO an, SDFGI optional (Einstellung „Qualität“).
 - Materialien: `StandardMaterial3D`, wenige Presets (Putz weiß, Eiche, Fliese, Beton, Teppich).
+  Schlüssel heute: `wall`, `wall_cut` (Wandoberkante, dunkel wie im Grundriss), `floor` (Standardboden),
+  `oak`, `tile`, `concrete`, `carpet`; unbekannte Schlüssel fallen auf `floor` zurück (`app/View3D/Materials.cs`).
+- Umgesetzt in M3: Sonne mit Schatten, prozeduraler Himmel, SSAO, Bodenplatte, Orbit-Kamera. SDFGI/„Qualität“ folgt später.
 - Materialschlüssel kommen aus dem Core (`MeshData.MaterialKey`), die App ordnet sie Godot-Materialien zu.
 - „Dach ab“: Wände oberhalb einer Schnitthöhe ausblenden oder Geschosse darüber verstecken (Puppenhaus-Ansicht).
 

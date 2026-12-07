@@ -10,6 +10,7 @@ public partial class Toolbar : PanelContainer
     private readonly Dictionary<ToolKind, Button> _toolButtons = new();
     private Button _undo = null!;
     private Button _redo = null!;
+    private Button _view3D = null!;
 
     public event Action<ToolKind>? ToolRequested;
     public event Action? UndoRequested;
@@ -17,6 +18,7 @@ public partial class Toolbar : PanelContainer
     public event Action? NewRequested;
     public event Action? OpenRequested;
     public event Action? SaveRequested;
+    public event Action? ViewToggleRequested;
 
     public override void _Ready()
     {
@@ -38,6 +40,11 @@ public partial class Toolbar : PanelContainer
         AddTool(box, group, ToolKind.Room, "Raum (R)");
 
         box.AddChild(new HSeparator());
+        _view3D = Action("3D-Ansicht (Tab)", "Zwischen Grundriss und 3D umschalten", () => ViewToggleRequested?.Invoke());
+        _view3D.ToggleMode = true;
+        box.AddChild(_view3D);
+
+        box.AddChild(new HSeparator());
         _undo = Action("Rückgängig", "Strg+Z", () => UndoRequested?.Invoke());
         box.AddChild(_undo);
         _redo = Action("Wiederholen", "Strg+Y", () => RedoRequested?.Invoke());
@@ -45,6 +52,12 @@ public partial class Toolbar : PanelContainer
     }
 
     public void SetActiveTool(ToolKind tool) => _toolButtons[tool].SetPressedNoSignal(true);
+
+    public void SetViewMode(bool is3D)
+    {
+        _view3D.SetPressedNoSignal(is3D);
+        foreach (var b in _toolButtons.Values) b.Disabled = is3D;
+    }
 
     public void SetUndoState(string? undo, string? redo)
     {

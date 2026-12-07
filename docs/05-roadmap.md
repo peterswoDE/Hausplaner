@@ -29,9 +29,9 @@ Jeder Meilenstein endet mit etwas, das man anfassen kann. Abnahmekriterien müss
 **Abnahme:** Haus speichern, App neu starten, laden: alles identisch, Raumnamen erhalten.
 
 ## M3 – 3D-Ansicht
-- [ ] Mesher im Core: Wände (mit Höhe), Böden pro Raum
-- [ ] View3D mit Orbit-Kamera, Licht, einfachen Materialien
-- [ ] Tab-Umschaltung, nur geänderte Geschosse neu bauen
+- [x] Mesher im Core: Wände (mit Höhe), Böden pro Raum
+- [x] View3D mit Orbit-Kamera, Licht, einfachen Materialien
+- [x] Tab-Umschaltung, nur geänderte Geschosse neu bauen
 
 **Abnahme:** Grundriss aus M2 erscheint korrekt in 3D, Änderungen in 2D sind nach Umschalten sofort sichtbar.
 
