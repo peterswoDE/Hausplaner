@@ -20,11 +20,11 @@ Jeder Meilenstein endet mit etwas, das man anfassen kann. Abnahmekriterien müss
 **Abnahme:** Ein Grundriss mit 5 Räumen lässt sich in < 5 Minuten zeichnen, jede Aktion ist rückgängig machbar.
 
 ## M2 – Räume und Speichern
-- [ ] Raumerkennung aus Wandgraph (Tests: Rechteck, L-Form, T-Kreuzung, Raum im Raum)
-- [ ] Räume mit Fläche (m²), Name editierbar im Panel
-- [ ] Raum-Werkzeug (Rechteck → vier Wände)
-- [ ] Speichern/Laden `.hausplan`, Autosave
-- [ ] Live-Maße und exakte Längeneingabe
+- [x] Raumerkennung aus Wandgraph (Tests: Rechteck, L-Form, T-Kreuzung, Raum im Raum)
+- [x] Räume mit Fläche (m²), Name editierbar im Panel
+- [x] Raum-Werkzeug (Rechteck → vier Wände)
+- [x] Speichern/Laden `.hausplan`, Autosave
+- [x] Live-Maße und exakte Längeneingabe
 
 **Abnahme:** Haus speichern, App neu starten, laden: alles identisch, Raumnamen erhalten.
 

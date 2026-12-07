@@ -19,7 +19,11 @@ public sealed class SelectTool(FloorPlanView view, EditorContext context) : IToo
     private ICommand? _dragCommand;
     private SnapResult? _dragSnap;
 
-    public string Hint => "Auswählen: Klick wählt Knoten oder Wand · Ziehen verschiebt · Entf löscht · Alt = feiner Fang";
+    public string Hint =>
+        "Auswählen: Klick wählt Knoten, Wand oder Raum · Ziehen verschiebt · Doppelklick auf Raum benennt · Entf löscht · Alt = feiner Fang";
+
+    /// <summary>Raised on double click into a room: the UI focuses the room name field.</summary>
+    public event Action? RoomNameEditRequested;
 
     public bool HandleInput(InputEvent @event)
     {
@@ -32,7 +36,12 @@ public sealed class SelectTool(FloorPlanView view, EditorContext context) : IToo
 
             case InputEventMouseButton { ButtonIndex: MouseButton.Left, Pressed: true } press:
                 UpdateHover(press.Position);
-                context.Select(_hoverNodeId, _hoverNodeId is null ? _hoverWallId : null);
+                var world = view.ToWorld(press.Position);
+                var roomPoint = _hoverNodeId is null && _hoverWallId is null && RoomDetection.RoomAt(context.Rooms, world) is not null
+                    ? world
+                    : (PointD?)null;
+                context.Select(_hoverNodeId, _hoverNodeId is null ? _hoverWallId : null, roomPoint);
+                if (press.DoubleClick && roomPoint is not null) RoomNameEditRequested?.Invoke();
                 if (context.SelectedNodeId is { } nodeId)
                     _drag = new Drag(press.Position, [nodeId], IsWall: false, context.Level.GetNode(nodeId).Position);
                 else if (context.SelectedWallId is { } wallId && context.Level.FindWall(wallId) is { } wall)
@@ -113,6 +122,20 @@ public sealed class SelectTool(FloorPlanView view, EditorContext context) : IToo
         }
 
         if (_dragSnap is { Kind: not SnapKind.Grid } snap) view.DrawSnapMarker(snap);
+        if (_drag is { Started: true, IsWall: false } drag) DrawConnectedLengths(drag.NodeIds[0]);
+    }
+
+    /// <summary>Live dimensions of the walls at a dragged node.</summary>
+    private void DrawConnectedLengths(string nodeId)
+    {
+        var level = context.Level;
+        if (level.FindNode(nodeId) is not { } node) return;
+        foreach (var wall in level.WallsAt(nodeId))
+        {
+            var a = node.Position.ToPointD();
+            var b = level.GetNode(wall.Other(nodeId)).Position.ToPointD();
+            view.DrawLabel(view.ToScreen((a + b) * 0.5), Format.Metres(PointD.Distance(a, b)), FloorPlanView.Accent);
+        }
     }
 
     public bool Cancel()

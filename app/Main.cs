@@ -1,7 +1,9 @@
 using Godot;
 using Hausplaner.App.Editor2D;
+using Hausplaner.App.Persistence;
 using Hausplaner.App.Ui;
 using Hausplaner.Core.Model;
+using Hausplaner.Core.Serialization;
 
 namespace Hausplaner.App;
 
@@ -11,6 +13,8 @@ public partial class Main : Control
     private EditorContext _context = null!;
     private FloorPlanView _view = null!;
     private Toolbar _toolbar = null!;
+    private PropertiesPanel _panel = null!;
+    private ProjectFiles _files = null!;
     private Label _status = null!;
     private readonly Dictionary<ToolKind, ITool> _tools = new();
     private ToolKind _activeTool;
@@ -35,28 +39,45 @@ public partial class Main : Control
         _view = new FloorPlanView { Context = _context, SizeFlagsHorizontal = SizeFlags.ExpandFill };
         columns.AddChild(_view);
 
-        var panel = new PropertiesPanel();
-        panel.Init(_context);
-        columns.AddChild(panel);
+        _panel = new PropertiesPanel();
+        _panel.Init(_context);
+        columns.AddChild(_panel);
 
         var statusBar = new PanelContainer();
         _status = new Label();
         statusBar.AddChild(_status);
         root.AddChild(statusBar);
 
-        _tools[ToolKind.Select] = new SelectTool(_view, _context);
+        _files = new ProjectFiles();
+        _files.Init(_context);
+        AddChild(_files);
+
+        var select = new SelectTool(_view, _context);
+        select.RoomNameEditRequested += _panel.FocusRoomName;
+        _tools[ToolKind.Select] = select;
         _tools[ToolKind.Wall] = new WallTool(_view, _context);
+        _tools[ToolKind.Room] = new RoomTool(_view, _context);
 
         _toolbar.ToolRequested += SetTool;
         _toolbar.UndoRequested += () => _context.Stack.Undo();
         _toolbar.RedoRequested += () => _context.Stack.Redo();
+        _toolbar.NewRequested += _files.New;
+        _toolbar.OpenRequested += _files.Open;
+        _toolbar.SaveRequested += _files.Save;
         _context.ModelChanged += OnModelChanged;
         _context.SelectionChanged += _view.QueueRedraw;
+        _context.FileStateChanged += UpdateTitle;
+        _context.ProjectReplaced += _view.FitToContent;
         _view.CursorMoved += UpdateStatus;
 
         SetTool(ToolKind.Wall);
         OnModelChanged();
         _view.GrabFocus();
+
+        // A .hausplan path on the command line is opened directly.
+        var file = OS.GetCmdlineUserArgs().Concat(OS.GetCmdlineArgs())
+            .FirstOrDefault(a => a.EndsWith(ProjectSerializer.FileExtension, StringComparison.OrdinalIgnoreCase));
+        if (file is not null) _files.Load(file);
     }
 
     private void SetTool(ToolKind tool)
@@ -74,6 +95,13 @@ public partial class Main : Control
         _toolbar.SetUndoState(_context.Stack.UndoDescription, _context.Stack.RedoDescription);
         _view.QueueRedraw();
         UpdateStatus();
+        UpdateTitle();
+    }
+
+    private void UpdateTitle()
+    {
+        var name = _context.FilePath is { } p ? Path.GetFileName(p) : "Unbenannt";
+        GetWindow().Title = $"{name}{(_context.IsDirty ? " *" : "")} – Hausplaner";
     }
 
     private void UpdateStatus()
@@ -85,6 +113,14 @@ public partial class Main : Control
     public override void _UnhandledKeyInput(InputEvent @event)
     {
         if (@event is not InputEventKey { Pressed: true } key) return;
+        if (_tools[_activeTool].HandleKey(key))
+        {
+            GetViewport().SetInputAsHandled();
+            _view.QueueRedraw();
+            UpdateStatus();
+            return;
+        }
+
         var handled = true;
         switch (key.Keycode)
         {
@@ -95,11 +131,29 @@ public partial class Main : Control
             case Key.Z when key.CtrlPressed:
                 _context.Stack.Undo();
                 break;
+            case Key.S when key.CtrlPressed && key.ShiftPressed:
+                _files.SaveAs();
+                break;
+            case Key.S when key.CtrlPressed:
+                _files.Save();
+                break;
+            case Key.O when key.CtrlPressed:
+                _files.Open();
+                break;
+            case Key.N when key.CtrlPressed:
+                _files.New();
+                break;
+            case Key.Home:
+                _view.FitToContent();
+                break;
             case Key.V when !key.CtrlPressed && !key.Echo:
                 SetTool(ToolKind.Select);
                 break;
             case Key.W when !key.CtrlPressed && !key.Echo:
                 SetTool(ToolKind.Wall);
+                break;
+            case Key.R when !key.CtrlPressed && !key.Echo:
+                SetTool(ToolKind.Room);
                 break;
             case Key.Escape when !key.Echo:
                 if (!_tools[_activeTool].Cancel()) SetTool(ToolKind.Select);

@@ -11,6 +11,9 @@ public interface ITool
     /// <summary>Handles mouse input inside the floor plan. Returns true if consumed.</summary>
     bool HandleInput(InputEvent @event);
 
+    /// <summary>Handles a key press before the global shortcuts. Returns true if consumed.</summary>
+    bool HandleKey(InputEventKey key) => false;
+
     /// <summary>Draws the tool overlay (previews, snap markers) on the view.</summary>
     void Draw();
 

@@ -16,6 +16,13 @@ public partial class FloorPlanView : Control
     public static readonly Color WallFill = new("3b4048");
     public static readonly Color Accent = new("2f7de1");
     public static readonly Color Hover = new("e08a2f");
+    public static readonly Color LabelText = new("2b2f36");
+
+    /// <summary>Pastel room colours (docs/04-bedienkonzept.md → Optik).</summary>
+    private static readonly Color[] RoomColors =
+    [
+        new("f6e3c9"), new("dcebd6"), new("d9e6f2"), new("efdbe6"), new("e9e4cf"), new("dde3ef"), new("f2ddd3"), new("dcece9"),
+    ];
 
     private const float SnapRadiusPx = 12;
     private const float PickRadiusPx = 8;
@@ -26,6 +33,8 @@ public partial class FloorPlanView : Control
     private Vector2 _origin;
     private bool _originInitialised;
     private bool _panning;
+    private bool _fitPending;
+    private Vector2 _lastSize;
 
     public EditorContext Context { get; set; } = null!;
     public ITool? Tool { get; set; }
@@ -51,11 +60,18 @@ public partial class FloorPlanView : Control
 
     public override void _Notification(int what)
     {
-        if (what == NotificationResized && !_originInitialised && Size.X > 0)
+        if (what == NotificationResized && Size.X > 0)
         {
-            // Show roughly 0..12 m × 0..8 m initially.
-            _origin = new Vector2(Size.X * 0.1f, Size.Y * 0.85f);
-            _originInitialised = true;
+            if (!_originInitialised || _fitPending)
+            {
+                _originInitialised = true;
+                FitToContent();
+            }
+            else
+            {
+                _origin += (Size - _lastSize) / 2; // keep the centre of the view in place
+            }
+            _lastSize = Size;
         }
         else if (what == NotificationMouseExit)
         {
@@ -63,6 +79,31 @@ public partial class FloorPlanView : Control
             CursorMoved?.Invoke();
             QueueRedraw();
         }
+    }
+
+    /// <summary>Zooms and pans so the whole floor plan is visible (Pos1); an empty plan shows about 12 × 8 m.</summary>
+    public void FitToContent()
+    {
+        if (Size.X <= 0 || Size.Y <= 0)
+        {
+            _fitPending = true;
+            return;
+        }
+        _fitPending = false;
+        _lastSize = Size;
+        var nodes = Context.Level.Nodes;
+        double minX = 0, minY = 0, maxX = 12000, maxY = 8000;
+        if (nodes.Count > 0)
+        {
+            minX = nodes.Min(n => n.X) - 1000;
+            maxX = nodes.Max(n => n.X) + 1000;
+            minY = nodes.Min(n => n.Y) - 1000;
+            maxY = nodes.Max(n => n.Y) + 1000;
+        }
+        _scale = Math.Clamp(Math.Min(Size.X / (maxX - minX), Size.Y / (maxY - minY)), MinScale, MaxScale);
+        var centre = new PointD((minX + maxX) / 2, (minY + maxY) / 2);
+        _origin = Size / 2 - new Vector2((float)(centre.X * _scale), (float)(-centre.Y * _scale));
+        QueueRedraw();
     }
 
     public Vector2 ToScreen(PointD p) => new((float)(_origin.X + p.X * _scale), (float)(_origin.Y - p.Y * _scale));
@@ -132,7 +173,9 @@ public partial class FloorPlanView : Control
     {
         DrawRect(new Rect2(Vector2.Zero, Size), Background);
         DrawGrid();
+        DrawRooms();
         DrawWalls();
+        DrawRoomLabels();
         Tool?.Draw();
     }
 
@@ -163,6 +206,50 @@ public partial class FloorPlanView : Control
         var o = ToScreen(new PointD(0, 0));
         DrawLine(new Vector2(o.X, 0), new Vector2(o.X, Size.Y), Axis);
         DrawLine(new Vector2(0, o.Y), new Vector2(Size.X, o.Y), Axis);
+    }
+
+    private void DrawRooms()
+    {
+        var selected = Context.SelectedRoom;
+        foreach (var room in Context.Rooms)
+        {
+            var color = RoomColor(room);
+            FillTriangles(room.FloorTriangles, room == selected ? color.Lerp(Accent, 0.25f) : color);
+            if (room == selected)
+                foreach (var path in room.Floor) OutlinePolygon(path, Accent, 2.5f);
+        }
+    }
+
+    private static Color RoomColor(Room room)
+    {
+        // Stable across most edits: keyed by the room's settings or its lowest wall id.
+        var key = room.Info?.Id ?? room.WallIds.Min(StringComparer.Ordinal) ?? "";
+        var hash = 0;
+        foreach (var c in key) hash = hash * 31 + c;
+        return RoomColors[(hash & 0x7fffffff) % RoomColors.Length];
+    }
+
+    private void DrawRoomLabels()
+    {
+        foreach (var room in Context.Rooms)
+        {
+            var p = ToScreen(room.LabelPoint);
+            var area = Format.SquareMetres(room.Area);
+            const int nameSize = 15, areaSize = 13;
+            var nameWidth = Font.GetStringSize(room.DisplayName, HorizontalAlignment.Left, -1, nameSize).X;
+            var areaWidth = Font.GetStringSize(area, HorizontalAlignment.Left, -1, areaSize).X;
+            DrawString(Font, p + new Vector2(-nameWidth / 2, -2), room.DisplayName, HorizontalAlignment.Left, -1, nameSize, LabelText);
+            DrawString(Font, p + new Vector2(-areaWidth / 2, Font.GetHeight(areaSize)), area, HorizontalAlignment.Left, -1, areaSize, LabelText with { A = 0.7f });
+        }
+    }
+
+    public void FillTriangles(PointD[] triangles, Color color)
+    {
+        if (triangles.Length < 3) return;
+        var points = triangles.Select(ToScreen).ToArray();
+        var colors = Enumerable.Repeat(color, points.Length).ToArray();
+        var indices = Enumerable.Range(0, points.Length).ToArray();
+        RenderingServer.CanvasItemAddTriangleArray(GetCanvasItem(), indices, points, colors);
     }
 
     private void DrawWalls()

@@ -2,9 +2,9 @@ using Godot;
 
 namespace Hausplaner.App.Ui;
 
-public enum ToolKind { Select, Wall }
+public enum ToolKind { Select, Wall, Room }
 
-/// <summary>Left tool bar: tools plus undo/redo.</summary>
+/// <summary>Left tool bar: file actions, tools, undo/redo.</summary>
 public partial class Toolbar : PanelContainer
 {
     private readonly Dictionary<ToolKind, Button> _toolButtons = new();
@@ -14,6 +14,9 @@ public partial class Toolbar : PanelContainer
     public event Action<ToolKind>? ToolRequested;
     public event Action? UndoRequested;
     public event Action? RedoRequested;
+    public event Action? NewRequested;
+    public event Action? OpenRequested;
+    public event Action? SaveRequested;
 
     public override void _Ready()
     {
@@ -22,17 +25,22 @@ public partial class Toolbar : PanelContainer
         box.AddThemeConstantOverride("separation", 6);
         AddChild(box);
 
+        box.AddChild(new Label { Text = "Datei" });
+        box.AddChild(Action("Neu", "Strg+N", () => NewRequested?.Invoke()));
+        box.AddChild(Action("Öffnen …", "Strg+O", () => OpenRequested?.Invoke()));
+        box.AddChild(Action("Speichern", "Strg+S (Strg+Umschalt+S: unter neuem Namen)", () => SaveRequested?.Invoke()));
+
+        box.AddChild(new HSeparator());
         box.AddChild(new Label { Text = "Werkzeuge" });
         var group = new ButtonGroup();
         AddTool(box, group, ToolKind.Select, "Auswählen (V)");
         AddTool(box, group, ToolKind.Wall, "Wand (W)");
+        AddTool(box, group, ToolKind.Room, "Raum (R)");
 
         box.AddChild(new HSeparator());
-        _undo = MakeButton("Rückgängig", "Strg+Z");
-        _undo.Pressed += () => UndoRequested?.Invoke();
+        _undo = Action("Rückgängig", "Strg+Z", () => UndoRequested?.Invoke());
         box.AddChild(_undo);
-        _redo = MakeButton("Wiederholen", "Strg+Y");
-        _redo.Pressed += () => RedoRequested?.Invoke();
+        _redo = Action("Wiederholen", "Strg+Y", () => RedoRequested?.Invoke());
         box.AddChild(_redo);
     }
 
@@ -54,6 +62,13 @@ public partial class Toolbar : PanelContainer
         button.Pressed += () => ToolRequested?.Invoke(tool);
         _toolButtons[tool] = button;
         box.AddChild(button);
+    }
+
+    private static Button Action(string text, string tooltip, Action onPressed)
+    {
+        var b = MakeButton(text, tooltip);
+        b.Pressed += onPressed;
+        return b;
     }
 
     private static Button MakeButton(string text, string? tooltip) => new()

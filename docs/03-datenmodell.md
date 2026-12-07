@@ -53,12 +53,17 @@ IDs sind kurze Strings (`"w_8f3a"`), stabil über Speichern/Laden.
 
 ## Räume (abgeleitet)
 
-Räume werden **nicht gespeichert**, sondern aus dem Wandgraph berechnet (siehe Architektur).
-Ein berechneter Raum hat: Umriss-Polygon (Innenkante der Wände), Fläche, Liste angrenzender Wände.
+Räume werden **nicht gespeichert**, sondern aus dem Wandgraph berechnet (siehe Architektur, `Geometry/RoomDetection`).
+Ein berechneter Raum hat: Achsfläche (bis zur Wandmitte, Inseln als Löcher), Bodenfläche (bis zur Innenkante der Wände,
+per Clipper2 = Achsfläche minus Wandkörper), Triangulierung der Bodenfläche, **Netto-Fläche** in mm² (wird als m² angezeigt),
+Liste angrenzender Wände und einen Beschriftungspunkt mit möglichst viel Abstand zu den Wänden.
+Eine geschlossene Wandgruppe innerhalb eines Raums („Raum im Raum“) ist ein eigener Raum und ein Loch im umgebenden.
 
 `RoomInfo { id, anchorX, anchorY, name, floorMaterial, ceilingHeight? }` speichert, was der Nutzer am Raum einstellt.
 Zuordnung: der Raum, in dessen Polygon der Anker liegt. Wird ein Raum geteilt, behält der Teil mit dem Anker die Infos.
-Verwaiste RoomInfos (Anker in keinem Raum) werden beim Speichern entfernt.
+Verwaiste RoomInfos (Anker in keinem Raum) werden beim Speichern nicht mitgeschrieben (im Modell bleiben sie,
+damit Rückgängig den Namen wiederherstellt). Liegen mehrere Anker in einem Raum (Räume verschmolzen), gewinnt der erste.
+Eine RoomInfo entsteht erst, wenn der Nutzer einen Raum benennt; ihr Anker ist dann der Beschriftungspunkt.
 
 ## FloorZone (Bodenzone): das Herzstück für Stufen und Podeste
 
@@ -99,7 +104,10 @@ Schneidet automatisch eine Deckenöffnung ins obere Geschoss.
 
 ## Dateiformat
 
-Endung `.hausplan`, Inhalt JSON (UTF-8, eingerückt, damit Git-Diffs lesbar bleiben).
+Endung `.hausplan`, Inhalt JSON (UTF-8 ohne BOM, eingerückt, Umlaute unmaskiert, damit Git-Diffs lesbar bleiben).
+Geschrieben wird atomar (temporäre Datei, dann umbenennen). Beim Laden werden IDs und Verweise geprüft
+(Fehler → verständliche Meldung) und der Wandgraph normalisiert. Öffnungen und Bodenzonen werden bereits
+gespeichert und geladen, bearbeitbar sind sie erst ab M4/M5.
 
 ```json
 {
