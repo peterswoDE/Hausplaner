@@ -83,19 +83,25 @@ public sealed class AddLevelCommand(Project project) : ProjectLevelsCommand(proj
         {
             Name = NextName(Project), WallHeight = below.WallHeight, SlabThickness = below.SlabThickness,
         };
-        var exterior = ExteriorWalls(below);
-        foreach (var w in below.Walls.Where(w => w.LoadBearing || exterior.Contains(w.Id)))
-        {
-            var a = below.GetNode(w.A).Position;
-            var b = below.GetNode(w.B).Position;
-            level.WallList.Add(new Wall(level.NewId("w"), LevelEditCommand.NodeAt(level, a), LevelEditCommand.NodeAt(level, b),
-                w.Thickness, LoadBearing: w.LoadBearing, Align: w.Align, Locked: w.Locked));
-        }
-        Geometry.WallGraph.Normalize(level);
-        Geometry.WallGraph.MergeCollinear(level);
+        CopyOuterWalls(below, level);
         Project.AddLevel(level);
         NewLevelId = level.Id;
         return true;
+    }
+
+    /// <summary>Copies the exterior and load-bearing walls of <paramref name="from"/> into the empty level <paramref name="to"/>.</summary>
+    internal static void CopyOuterWalls(Level from, Level to)
+    {
+        var exterior = ExteriorWalls(from);
+        foreach (var w in from.Walls.Where(w => w.LoadBearing || exterior.Contains(w.Id)))
+        {
+            var a = from.GetNode(w.A).Position;
+            var b = from.GetNode(w.B).Position;
+            to.WallList.Add(new Wall(to.NewId("w"), LevelEditCommand.NodeAt(to, a), LevelEditCommand.NodeAt(to, b),
+                w.Thickness, LoadBearing: w.LoadBearing, Align: w.Align, Locked: w.Locked));
+        }
+        Geometry.WallGraph.Normalize(to);
+        Geometry.WallGraph.MergeCollinear(to);
     }
 
     /// <summary>Walls with a room on exactly one side: the outer walls of the house (and of inner courtyards).</summary>
@@ -122,11 +128,41 @@ public sealed class AddLevelCommand(Project project) : ProjectLevelsCommand(proj
     /// <summary>EG → OG → 2. OG → 3. OG …</summary>
     private static string NextName(Project project)
     {
-        var count = project.Levels.Count; // number of levels below the new one
+        var count = project.Levels.Count(l => !project.IsBasement(l)); // above-ground levels below the new one
         var names = project.Levels.Select(l => l.Name).ToHashSet();
         var name = count == 1 ? "OG" : $"{count}. OG";
         for (var i = count + 1; names.Contains(name); i++) name = $"{i}. OG";
         return name;
+    }
+}
+
+/// <summary>
+/// Adds a basement below the lowest level (KG, 2. KG …). It ends where the level above starts and takes over that
+/// level's exterior and load-bearing walls; the ground floor keeps its elevation.
+/// </summary>
+public sealed class AddBasementCommand(Project project) : ProjectLevelsCommand(project)
+{
+    public override string Description => "Keller anlegen";
+
+    /// <summary>Id of the new level (after a successful <see cref="ICommand.Do"/>).</summary>
+    public string? NewLevelId { get; private set; }
+
+    protected override bool Apply()
+    {
+        var above = Project.Levels[0];
+        var basements = Project.Levels.Count(Project.IsBasement);
+        var names = Project.Levels.Select(l => l.Name).ToHashSet();
+        var name = basements == 0 ? "KG" : $"{basements + 1}. KG";
+        for (var n = basements + 2; names.Contains(name); n++) name = $"{n}. KG";
+        var level = new Level(Project.NewLevelId())
+        {
+            Name = name, WallHeight = above.WallHeight, SlabThickness = above.SlabThickness,
+        };
+        level.Elevation = above.Elevation - level.WallHeight - level.SlabThickness;
+        AddLevelCommand.CopyOuterWalls(above, level);
+        Project.InsertLevel(0, level);
+        NewLevelId = level.Id;
+        return true;
     }
 }
 
@@ -138,7 +174,10 @@ public sealed class DeleteLevelCommand(Project project, string levelId) : Projec
     protected override bool Apply()
     {
         if (Project.Levels.Count <= 1 || Project.Levels.FirstOrDefault(l => l.Id == levelId) is not { } level) return false;
-        if (Project.RemoveLevel(level) == 0) Project.Levels[0].Elevation = level.Elevation; // the new bottom stays on the ground
+        var wasGround = level == Project.GroundLevel;
+        var i = Project.RemoveLevel(level);
+        // Deleting the ground floor: the level above (or else the one below) becomes the ground floor.
+        if (wasGround) Project.Levels[Math.Min(i, Project.Levels.Count - 1)].Elevation = level.Elevation;
         return true;
     }
 }

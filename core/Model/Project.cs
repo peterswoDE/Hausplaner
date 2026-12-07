@@ -55,10 +55,25 @@ public sealed class Project
             if (_levels.All(l => l.Id != $"l{i}")) return $"l{i}";
     }
 
-    /// <summary>Stacks the levels: each starts where the one below ends (elevation + wall height + slab).</summary>
+    /// <summary>
+    /// The ground floor: the lowest level at or above ±0 (basements lie below it). The terrain is built at its floor;
+    /// stacking starts from it.
+    /// </summary>
+    public Level GroundLevel => _levels.FirstOrDefault(l => l.Elevation >= 0) ?? _levels[^1];
+
+    /// <summary>Levels below the ground floor (basements).</summary>
+    public bool IsBasement(Level level) => _levels.IndexOf(level) < _levels.IndexOf(GroundLevel);
+
+    /// <summary>
+    /// Stacks the levels around the ground floor, which keeps its elevation: each level above starts where the one below
+    /// ends (elevation + wall height + slab), each basement ends where the one above starts.
+    /// </summary>
     internal void Restack()
     {
-        for (var i = 1; i < _levels.Count; i++)
+        var g = _levels.IndexOf(GroundLevel);
+        for (var i = g + 1; i < _levels.Count; i++)
             _levels[i].Elevation = _levels[i - 1].Elevation + _levels[i - 1].WallHeight + _levels[i - 1].SlabThickness;
+        for (var i = g - 1; i >= 0; i--)
+            _levels[i].Elevation = _levels[i + 1].Elevation - _levels[i].WallHeight - _levels[i].SlabThickness;
     }
 }

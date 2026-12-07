@@ -47,6 +47,75 @@ public class LevelCommandTests
     }
 
     [Fact]
+    public void AddBasement_GoesBelow_GroundFloorStaysAtZero_CopiesOuterWalls()
+    {
+        var plan = new Plan();
+        plan.Stack.Execute(new AddRectangleCommand(plan.Project, plan.Level.Id, new(0, 0), new(8000, 5000), 365, align: RectangleAlign.Inside));
+        plan.Wall(3000, 0, 3000, 5000, 115); // interior, not load-bearing
+        var eg = plan.Level;
+        var cmd = new AddBasementCommand(plan.Project);
+
+        Assert.True(plan.Stack.Execute(cmd));
+
+        var kg = plan.Project.GetLevel(cmd.NewLevelId!);
+        Assert.Equal([kg, eg], plan.Project.Levels);
+        Assert.Equal(("KG", -2700, 0), (kg.Name, kg.Elevation, eg.Elevation));
+        Assert.Same(eg, plan.Project.GroundLevel);
+        Assert.True(plan.Project.IsBasement(kg));
+        Assert.Equal(4, kg.Walls.Count);
+        Assert.All(kg.Walls, w => Assert.Equal(365, w.Thickness));
+
+        var og = new AddLevelCommand(plan.Project);
+        plan.Stack.Execute(og);
+        Assert.Equal(("OG", 2700), (plan.Project.GetLevel(og.NewLevelId!).Name, plan.Project.GetLevel(og.NewLevelId!).Elevation));
+
+        var second = new AddBasementCommand(plan.Project);
+        plan.Stack.Execute(second);
+        Assert.Equal(("2. KG", -5400), (plan.Project.GetLevel(second.NewLevelId!).Name, plan.Project.GetLevel(second.NewLevelId!).Elevation));
+
+        plan.Stack.Undo();
+        plan.Stack.Undo();
+        plan.Stack.Undo();
+        Assert.Equal([eg], plan.Project.Levels);
+        Assert.Equal(0, eg.Elevation);
+    }
+
+    [Fact]
+    public void BasementHeightChange_MovesTheBasementDown_NotTheHouseUp()
+    {
+        var plan = new Plan();
+        plan.Wall(0, 0, 4000, 0);
+        var cmd = new AddBasementCommand(plan.Project);
+        plan.Stack.Execute(cmd);
+        var kg = plan.Project.GetLevel(cmd.NewLevelId!);
+
+        plan.Stack.Execute(new SetLevelCommand(plan.Project, kg.Id, wallHeight: 2300));
+
+        Assert.Equal(-2500, kg.Elevation);
+        Assert.Equal(0, plan.Project.GroundLevel.Elevation);
+    }
+
+    [Fact]
+    public void DeleteBasement_KeepsGroundFloor_DeleteGroundFloor_LevelAboveTakesItsPlace()
+    {
+        var plan = new Plan();
+        plan.Wall(0, 0, 4000, 0);
+        var eg = plan.Project.GroundLevel;
+        var kg = new AddBasementCommand(plan.Project);
+        plan.Stack.Execute(kg);
+        var og = new AddLevelCommand(plan.Project);
+        plan.Stack.Execute(og);
+
+        plan.Stack.Execute(new DeleteLevelCommand(plan.Project, kg.NewLevelId!));
+        Assert.Equal((0, 2700), (eg.Elevation, plan.Project.GetLevel(og.NewLevelId!).Elevation));
+
+        plan.Stack.Undo();
+        plan.Stack.Execute(new DeleteLevelCommand(plan.Project, eg.Id));
+        Assert.Equal(0, plan.Project.GetLevel(og.NewLevelId!).Elevation);
+        Assert.Equal(-2700, plan.Project.GetLevel(kg.NewLevelId!).Elevation);
+    }
+
+    [Fact]
     public void ThirdLevel_IsNamedSecondUpperFloor()
     {
         var plan = new Plan();
