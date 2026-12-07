@@ -66,6 +66,7 @@ internal sealed class StairDto
     public string Id { get; set; } = "";
     public List<PointDto> Path { get; set; } = new();
     public int Width { get; set; }
+    public bool? Floating { get; set; } // optional, written only when true
 }
 
 internal sealed class NodeDto

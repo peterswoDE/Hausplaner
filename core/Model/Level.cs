@@ -96,5 +96,5 @@ internal sealed record LevelGeometry(
         && Openings.SequenceEqual(other.Openings) && FloorZones.SequenceEqual(other.FloorZones) && Roofs.SequenceEqual(other.Roofs)
         && Furniture.SequenceEqual(other.Furniture)
         && Stairs.Count() == other.Stairs.Length && Stairs.Zip(other.Stairs).All(p => p.First.Id == p.Second.Id
-            && p.First.Width == p.Second.Width && p.First.Path.SequenceEqual(p.Second.Path));
+            && p.First.Width == p.Second.Width && p.First.Floating == p.Second.Floating && p.First.Path.SequenceEqual(p.Second.Path));
 }

@@ -114,4 +114,26 @@ public class StairLayoutTests
         plan.Stack.Execute(new DeleteElementsCommand(plan.Project, plan.Level.Id, [], [], stairIds: [cmd.StairId!]));
         Assert.Empty(plan.Level.Stairs);
     }
+
+    [Fact]
+    public void FloatingStair_HasOnlyTreads_AndIsSavedAndLoaded()
+    {
+        var plan = new Plan();
+        var geometry = Stair(plan, new(0, 0), new(14 * 280, 0));
+        var id = geometry.Stair.Id;
+        var solid = Hausplaner.Core.Meshing.StairMesher.Build(plan.Level, geometry);
+        Assert.Contains(solid.Positions, p => p.Y < 0.001f && p.X > 3.0f); // the last step reaches down to the floor
+
+        Assert.True(plan.Stack.Execute(new EditStairCommand(plan.Project, plan.Level.Id, id, floating: true)));
+        var floating = StairLayout.Compute(plan.Level.FindStair(id)!, plan.Level, Settings);
+        var mesh = Hausplaner.Core.Meshing.StairMesher.Build(plan.Level, floating);
+
+        // Apart from the lowest tread, nothing touches the floor; each tread is 60 mm thick.
+        Assert.All(mesh.Positions.Where(p => p.X > 0.3f), p => Assert.True(p.Y > 0.1f));
+        var loaded = Hausplaner.Core.Serialization.ProjectSerializer.Deserialize(
+            Hausplaner.Core.Serialization.ProjectSerializer.Serialize(plan.Project));
+        Assert.True(loaded.Levels[0].Stairs.Single().Floating);
+        plan.Stack.Undo();
+        Assert.False(plan.Level.FindStair(id)!.Floating);
+    }
 }

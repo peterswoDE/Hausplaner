@@ -109,6 +109,7 @@ public static class ProjectSerializer
             Stairs = level.Stairs.Select(s => new StairDto
             {
                 Id = s.Id, Path = s.Path.Select(p => new PointDto { X = p.X, Y = p.Y }).ToList(), Width = s.Width,
+                Floating = s.Floating ? true : null,
             }).ToList(),
             Roofs = level.Roofs.Select(r => new RoofDto
             {
@@ -189,7 +190,7 @@ public static class ProjectSerializer
                 var path = st.Path.Select(p => new Point2(p.X, p.Y)).ToArray();
                 if (StairLayout.Validate(path, st.Width) is { } reason)
                     throw new ProjectFormatException($"Treppe '{st.Id}' ist ungültig: {reason}");
-                level.StairList.Add(new Stair(st.Id, path, st.Width));
+                level.StairList.Add(new Stair(st.Id, path, st.Width, st.Floating ?? false));
             }
             foreach (var r in l.Roofs ?? [])
             {
