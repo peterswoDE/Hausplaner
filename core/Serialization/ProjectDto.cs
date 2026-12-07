@@ -32,6 +32,20 @@ internal sealed class LevelDto
     public List<FloorZoneDto> FloorZones { get; set; } = new();
     public List<RoomInfoDto> RoomInfos { get; set; } = new();
     public List<StairDto> Stairs { get; set; } = new(); // optional, added in M6
+    public List<RoofDto> Roofs { get; set; } = new(); // optional, added with the roof tool
+}
+
+internal sealed class RoofDto
+{
+    public string Id { get; set; } = "";
+    public PointDto Min { get; set; } = new();
+    public PointDto Max { get; set; } = new();
+    public RoofKind Kind { get; set; }
+    public int Pitch { get; set; }
+    public bool RidgeAlongY { get; set; }
+    public int Overhang { get; set; }
+    public bool Flip { get; set; }
+    public int KneeWall { get; set; }
 }
 
 internal sealed class StairDto
@@ -56,6 +70,7 @@ internal sealed class WallDto
     public int Thickness { get; set; }
     public int? Height { get; set; }
     public bool LoadBearing { get; set; } // optional, added in M6 (missing = false)
+    public bool ToRoof { get; set; } // optional, added with the roof tool (missing = false)
 }
 
 internal sealed class OpeningDto

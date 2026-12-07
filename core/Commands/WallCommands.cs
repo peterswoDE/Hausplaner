@@ -69,7 +69,7 @@ public sealed class MoveNodesCommand(Project project, string levelId, IReadOnlyC
 public sealed class DeleteElementsCommand(
     Project project, string levelId, IReadOnlyCollection<string> wallIds, IReadOnlyCollection<string> nodeIds,
     IReadOnlyCollection<string>? zoneIds = null, IReadOnlyCollection<string>? openingIds = null,
-    IReadOnlyCollection<string>? stairIds = null)
+    IReadOnlyCollection<string>? stairIds = null, IReadOnlyCollection<string>? roofIds = null)
     : LevelEditCommand(project, levelId)
 {
     public override string Description => "Löschen";
@@ -81,11 +81,13 @@ public sealed class DeleteElementsCommand(
         var zones = (zoneIds ?? []).ToHashSet();
         var openings = (openingIds ?? []).ToHashSet();
         var stairs = (stairIds ?? []).ToHashSet();
+        var roofs = (roofIds ?? []).ToHashSet();
         var removed = level.WallList.RemoveAll(w => walls.Contains(w.Id) || nodes.Contains(w.A) || nodes.Contains(w.B));
         removed += level.NodeList.RemoveAll(n => nodes.Contains(n.Id));
         removed += level.FloorZoneList.RemoveAll(z => zones.Contains(z.Id));
         removed += level.OpeningList.RemoveAll(o => openings.Contains(o.Id)); // openings of deleted walls go in Normalize
         removed += level.StairList.RemoveAll(s => stairs.Contains(s.Id));
+        removed += level.RoofList.RemoveAll(r => roofs.Contains(r.Id));
         return removed > 0;
     }
 }
@@ -103,6 +105,22 @@ public sealed class SetWallThicknessCommand(Project project, string levelId, IRe
         var walls = level.WallList;
         for (var i = 0; i < walls.Count; i++)
             if (ids.Contains(walls[i].Id)) walls[i] = walls[i] with { Thickness = thickness };
+        return true;
+    }
+}
+
+/// <summary>Switches „Bis unters Dach“ (the wall's top follows the roof) on or off.</summary>
+public sealed class SetWallToRoofCommand(Project project, string levelId, IReadOnlyCollection<string> wallIds, bool toRoof)
+    : LevelEditCommand(project, levelId)
+{
+    public override string Description => toRoof ? "Wand bis unters Dach" : "Wand auf Raumhöhe";
+
+    protected override bool Apply(Level level)
+    {
+        var ids = wallIds.ToHashSet();
+        var walls = level.WallList;
+        for (var i = 0; i < walls.Count; i++)
+            if (ids.Contains(walls[i].Id)) walls[i] = walls[i] with { ToRoof = toRoof };
         return true;
     }
 }

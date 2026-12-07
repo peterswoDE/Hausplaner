@@ -43,7 +43,7 @@ internal static class WallGraph
                 var walls = level.WallsAt(node.Id).ToList();
                 if (walls.Count != 2) continue;
                 var (w1, w2) = (walls[0], walls[1]);
-                if (w1.Thickness != w2.Thickness || w1.Height != w2.Height || w1.LoadBearing != w2.LoadBearing) continue;
+                if (w1.Thickness != w2.Thickness || w1.Height != w2.Height || w1.LoadBearing != w2.LoadBearing || w1.ToRoof != w2.ToRoof) continue;
                 if (level.OpeningList.Exists(o => o.WallId == w1.Id || o.WallId == w2.Id)) continue;
                 var a = level.GetNode(w1.Other(node.Id)).Position;
                 var b = level.GetNode(w2.Other(node.Id)).Position;

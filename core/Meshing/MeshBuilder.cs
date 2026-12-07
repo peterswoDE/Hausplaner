@@ -49,6 +49,24 @@ internal sealed class MeshBuilder(string name, string materialKey)
         static Vec2 Uv(PointD p) => new((float)(p.X / 1000), (float)(-p.Y / 1000));
     }
 
+    /// <summary>Triangles (plan, any winding) lifted to per-point heights, facing up or down.</summary>
+    public void SlopedTriangles(PointD[] triangles, Func<PointD, double> heightMm, bool up)
+    {
+        for (var i = 0; i + 2 < triangles.Length; i += 3)
+        {
+            var (a, b, c) = (triangles[i], triangles[i + 1], triangles[i + 2]);
+            var (pa, pb, pc) = (To3D(a, heightMm(a)), To3D(b, heightMm(b)), To3D(c, heightMm(c)));
+            var n = Vec3.Cross(pb - pa, pc - pa);
+            var length = n.Length;
+            if (length < 1e-9f) continue;
+            n = new Vec3(n.X / length, n.Y / length, n.Z / length);
+            if (n.Y < 0 == up) n = new Vec3(-n.X, -n.Y, -n.Z);
+            TriangleFacing(pa, pb, pc, n, Uv(a), Uv(b), Uv(c));
+        }
+
+        static Vec2 Uv(PointD p) => new((float)(p.X / 1000), (float)(-p.Y / 1000));
+    }
+
     /// <summary>
     /// Vertical prism over a counter-clockwise plan polygon from <paramref name="bottomMm"/> to <paramref name="topMm"/>:
     /// outward side faces plus the top face (with its own material builder, e.g. the wall cut).
@@ -135,7 +153,7 @@ internal sealed class MeshBuilder(string name, string materialKey)
     /// (<paramref name="holes"/> in axis offset u from <paramref name="axisA"/> and height v, mm), and every hole gets its
     /// reveals: two jambs, the lintel underside and the sill/threshold on top, across the wall thickness.
     /// </summary>
-    public void WallWithHoles(PointD[] polygon, double bottomMm, double topMm, MeshBuilder top, PointD axisA, PointD dir,
+    public void WallWithHoles(PointD[] polygon, double bottomMm, WallTop wallTop, MeshBuilder top, PointD axisA, PointD dir,
         double thickness, IReadOnlyList<(double U0, double U1, double V0, double V1)> holes)
     {
         var uStart = 0f;
@@ -148,7 +166,10 @@ internal sealed class MeshBuilder(string name, string materialKey)
             var e = (q - p) * (1 / length);
             var outward = Horizontal(e.Right);
             var parallel = Math.Abs(PointD.Cross(e, dir)) < 1e-3;
-            var face = new CPathsD { new CPathD { new(0, bottomMm), new(length, bottomMm), new(length, topMm), new(0, topMm) } };
+            var outline = new CPathD { new(0, bottomMm), new(length, bottomMm) };
+            var profile = wallTop.Profile(p, q);
+            for (var k = profile.Count - 1; k >= 0; k--) outline.Add(new CPointD(profile[k].S, Math.Max(profile[k].V, bottomMm)));
+            var face = new CPathsD { outline };
             if (parallel)
             {
                 var up = PointD.Dot(p - axisA, dir);
@@ -171,7 +192,7 @@ internal sealed class MeshBuilder(string name, string materialKey)
             }
             uStart += (float)length;
         }
-        top.HorizontalTriangles(Triangulation.Triangulate([polygon]), topMm);
+        wallTop.Cap(top, polygon);
 
         var normal = dir.Left;
         var half = thickness / 2;
@@ -185,7 +206,7 @@ internal sealed class MeshBuilder(string name, string materialKey)
             QuadFacing(W(u1, -half, v0), W(u1, half, v0), W(u1, half, v1), W(u1, -half, v1), new Vec3(-d.X, 0, -d.Z), T(-half, v0), T(half, v0), T(half, v1), T(-half, v1));
             // Sill/threshold faces up, lintel faces down.
             QuadFacing(W(u0, -half, v0), W(u1, -half, v0), W(u1, half, v0), W(u0, half, v0), new Vec3(0, 1, 0), T(u0, -half), T(u1, -half), T(u1, half), T(u0, half));
-            if (v1 < topMm - 1e-3)
+            if (v1 < wallTop.At(axisA + dir * ((u0 + u1) / 2)) - 1e-3)
                 QuadFacing(W(u0, -half, v1), W(u1, -half, v1), W(u1, half, v1), W(u0, half, v1), new Vec3(0, -1, 0), T(u0, -half), T(u1, -half), T(u1, half), T(u0, half));
         }
     }

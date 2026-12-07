@@ -22,6 +22,7 @@ public static class LevelMesher
         var baseMm = (double)level.Elevation;
         var result = new List<MeshData>();
         var cut = new MeshBuilder($"{level.Name}_Wandoberkante", MaterialKeys.WallCut);
+        var roofs = RoofLayout.ComputeAll(level);
 
         foreach (var wall in level.Walls)
         {
@@ -29,19 +30,22 @@ public static class LevelMesher
             var mesh = new MeshBuilder($"{level.Name}_Wand_{wall.Id}", MaterialKeys.Wall);
             var topMm = baseMm + (wall.Height ?? level.WallHeight);
             var openings = level.Openings.Where(o => o.WallId == wall.Id).ToList();
-            if (openings.Count == 0)
+            var toRoof = wall.ToRoof && roofs.Count > 0;
+            if (openings.Count == 0 && !toRoof)
             {
                 mesh.Prism(polygon, baseMm, topMm, cut);
             }
             else
             {
+                var wallTop = toRoof ? new WallTop(roofs, baseMm, topMm) : WallTop.Flat(topMm);
                 var a = level.GetNode(wall.A).Position.ToPointD();
                 var dir = (level.GetNode(wall.B).Position.ToPointD() - a).Normalized();
+                double TopAt(Opening o) => wallTop.At(a + dir * o.Offset);
                 var holes = openings.Select(o => (
                     U0: o.Offset - o.Width / 2.0, U1: o.Offset + o.Width / 2.0,
-                    V0: baseMm + o.SillHeight, V1: Math.Min(baseMm + o.Top, topMm))).ToList();
-                mesh.WallWithHoles(polygon, baseMm, topMm, cut, a, dir, wall.Thickness, holes);
-                foreach (var o in openings) result.AddRange(OpeningMesher.Build(level, o, baseMm, topMm));
+                    V0: baseMm + o.SillHeight, V1: Math.Min(baseMm + o.Top, TopAt(o)))).ToList();
+                mesh.WallWithHoles(polygon, baseMm, wallTop, cut, a, dir, wall.Thickness, holes);
+                foreach (var o in openings) result.AddRange(OpeningMesher.Build(level, o, baseMm, TopAt(o)));
             }
             result.Add(mesh.Build());
         }
@@ -51,7 +55,10 @@ public static class LevelMesher
         {
             // A joint is as high as its highest wall.
             var height = level.WallsAt(nodeId).Max(w => w.Height ?? level.WallHeight);
-            joints.Prism(hub, baseMm, baseMm + height, cut);
+            if (roofs.Count > 0 && level.WallsAt(nodeId).Any(w => w.ToRoof))
+                joints.WallWithHoles(hub, baseMm, new WallTop(roofs, baseMm, baseMm + height), cut, hub[0], new PointD(1, 0), 0, []);
+            else
+                joints.Prism(hub, baseMm, baseMm + height, cut);
         }
         if (!joints.IsEmpty) result.Add(joints.Build());
         if (!cut.IsEmpty) result.Add(cut.Build());

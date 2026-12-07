@@ -40,4 +40,10 @@ public static class MaterialKeys
     /// <summary>Ceiling slab between storeys.</summary>
     public const string Slab = "slab";
     public const string Stair = "stair";
+    /// <summary>Pitched roof covering (tiles).</summary>
+    public const string Roof = "roof";
+    /// <summary>Flat roof covering (gravel).</summary>
+    public const string RoofFlat = "roof_flat";
+    /// <summary>Roof underside and edges (wood).</summary>
+    public const string RoofUnder = "roof_under";
 }

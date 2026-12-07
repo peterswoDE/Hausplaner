@@ -104,11 +104,16 @@ public static class ProjectSerializer
             Nodes = level.Nodes.Select(n => new NodeDto { Id = n.Id, X = n.X, Y = n.Y }).ToList(),
             Walls = level.Walls.Select(w => new WallDto
             {
-                Id = w.Id, A = w.A, B = w.B, Thickness = w.Thickness, Height = w.Height, LoadBearing = w.LoadBearing,
+                Id = w.Id, A = w.A, B = w.B, Thickness = w.Thickness, Height = w.Height, LoadBearing = w.LoadBearing, ToRoof = w.ToRoof,
             }).ToList(),
             Stairs = level.Stairs.Select(s => new StairDto
             {
                 Id = s.Id, Path = s.Path.Select(p => new PointDto { X = p.X, Y = p.Y }).ToList(), Width = s.Width,
+            }).ToList(),
+            Roofs = level.Roofs.Select(r => new RoofDto
+            {
+                Id = r.Id, Min = new PointDto { X = r.Min.X, Y = r.Min.Y }, Max = new PointDto { X = r.Max.X, Y = r.Max.Y },
+                Kind = r.Kind, Pitch = r.Pitch, RidgeAlongY = r.RidgeAlongY, Overhang = r.Overhang, Flip = r.Flip, KneeWall = r.KneeWall,
             }).ToList(),
             Openings = level.Openings.Select(o => new OpeningDto
             {
@@ -155,7 +160,7 @@ public static class ProjectSerializer
                 if (level.FindNode(w.A) is null || level.FindNode(w.B) is null)
                     throw new ProjectFormatException($"Wand '{w.Id}' verweist auf einen unbekannten Knoten.");
                 if (w.Thickness <= 0) throw new ProjectFormatException($"Wand '{w.Id}' hat keine gültige Dicke.");
-                level.WallList.Add(new Wall(w.Id, w.A, w.B, w.Thickness, w.Height, w.LoadBearing));
+                level.WallList.Add(new Wall(w.Id, w.A, w.B, w.Thickness, w.Height, w.LoadBearing, w.ToRoof));
             }
             foreach (var o in l.Openings)
             {
@@ -179,6 +184,15 @@ public static class ProjectSerializer
                 if (StairLayout.Validate(path, st.Width) is { } reason)
                     throw new ProjectFormatException($"Treppe '{st.Id}' ist ungültig: {reason}");
                 level.StairList.Add(new Stair(st.Id, path, st.Width));
+            }
+            foreach (var r in l.Roofs ?? [])
+            {
+                Unique(ids, r.Id, "Dach");
+                if (!Enum.IsDefined(r.Kind)) throw new ProjectFormatException($"Dach '{r.Id}' hat eine unbekannte Form.");
+                var roof = new Roof(r.Id, new Point2(r.Min.X, r.Min.Y), new Point2(r.Max.X, r.Max.Y), r.Kind, r.Pitch,
+                    r.RidgeAlongY, r.Overhang, r.Flip, r.KneeWall);
+                if (RoofLayout.Validate(roof) is { } reason) throw new ProjectFormatException($"Dach '{r.Id}' ist ungültig: {reason}");
+                level.RoofList.Add(roof);
             }
             foreach (var r in l.RoomInfos)
             {
