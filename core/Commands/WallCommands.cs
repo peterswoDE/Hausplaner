@@ -1,0 +1,75 @@
+using Hausplaner.Core.Geometry;
+using Hausplaner.Core.Model;
+
+namespace Hausplaner.Core.Commands;
+
+/// <summary>Adds a straight wall; it connects to existing nodes and splits walls it touches or crosses.</summary>
+public sealed class AddWallCommand(Project project, string levelId, Point2 start, Point2 end, int thickness)
+    : LevelEditCommand(project, levelId)
+{
+    public override string Description => "Wand zeichnen";
+
+    protected override bool Apply(Level level)
+    {
+        if (start == end || thickness <= 0) return false;
+        var a = NodeAt(level, start);
+        var b = NodeAt(level, end);
+        level.WallList.Add(new Wall(level.NewId("w"), a, b, thickness));
+        return true;
+    }
+}
+
+/// <summary>Moves nodes by a delta. Dropping a node onto another merges them; new crossings are split.</summary>
+public sealed class MoveNodesCommand(Project project, string levelId, IReadOnlyCollection<string> nodeIds, Point2 delta)
+    : LevelEditCommand(project, levelId)
+{
+    public override string Description => nodeIds.Count == 1 ? "Knoten verschieben" : "Wand verschieben";
+
+    protected override bool Apply(Level level)
+    {
+        if (delta == default || nodeIds.Count == 0) return false;
+        var ids = nodeIds.ToHashSet();
+        var nodes = level.NodeList;
+        for (var i = 0; i < nodes.Count; i++)
+        {
+            var n = nodes[i];
+            if (ids.Contains(n.Id)) nodes[i] = n with { X = n.X + delta.X, Y = n.Y + delta.Y };
+        }
+        // A move that collapses a wall to length 0 is not allowed.
+        return !level.WallList.Exists(w => level.GetNode(w.A).Position == level.GetNode(w.B).Position);
+    }
+}
+
+/// <summary>Deletes walls and nodes (a deleted node takes its walls with it).</summary>
+public sealed class DeleteElementsCommand(
+    Project project, string levelId, IReadOnlyCollection<string> wallIds, IReadOnlyCollection<string> nodeIds)
+    : LevelEditCommand(project, levelId)
+{
+    public override string Description => "Löschen";
+
+    protected override bool Apply(Level level)
+    {
+        var walls = wallIds.ToHashSet();
+        var nodes = nodeIds.ToHashSet();
+        var removed = level.WallList.RemoveAll(w => walls.Contains(w.Id) || nodes.Contains(w.A) || nodes.Contains(w.B));
+        removed += level.NodeList.RemoveAll(n => nodes.Contains(n.Id));
+        return removed > 0;
+    }
+}
+
+/// <summary>Sets the thickness of walls.</summary>
+public sealed class SetWallThicknessCommand(Project project, string levelId, IReadOnlyCollection<string> wallIds, int thickness)
+    : LevelEditCommand(project, levelId)
+{
+    public override string Description => "Wanddicke ändern";
+
+    protected override bool Apply(Level level)
+    {
+        if (thickness <= 0) return false;
+        var ids = wallIds.ToHashSet();
+        var walls = level.WallList;
+        for (var i = 0; i < walls.Count; i++)
+            if (ids.Contains(walls[i].Id)) walls[i] = walls[i] with { Thickness = thickness };
+        return true;
+    }
+}

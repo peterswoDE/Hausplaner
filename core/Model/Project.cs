@@ -5,17 +5,23 @@ public sealed class Project
 {
     public const int CurrentFormatVersion = 1;
 
-    public int FormatVersion { get; set; } = CurrentFormatVersion;
-    public string Name { get; set; } = "Neues Haus";
-    public List<Level> Levels { get; } = new();
-}
+    private readonly List<Level> _levels = new();
 
-/// <summary>A storey. Walls, floor zones etc. are added in milestones M1-M4.</summary>
-public sealed class Level
-{
-    public required string Id { get; init; }
-    public string Name { get; set; } = "EG";
-    public int Elevation { get; set; }
-    public int WallHeight { get; set; } = 2500;
-    public int SlabThickness { get; set; } = 200;
+    public int FormatVersion { get; internal set; } = CurrentFormatVersion;
+    public string Name { get; internal set; } = "Neues Haus";
+    public IReadOnlyList<Level> Levels => _levels;
+
+    /// <summary>Creates an empty project with a single ground floor ("EG").</summary>
+    public static Project CreateNew()
+    {
+        var project = new Project();
+        project._levels.Add(new Level("l_eg") { Name = "EG" });
+        return project;
+    }
+
+    public Level GetLevel(string levelId) =>
+        _levels.FirstOrDefault(l => l.Id == levelId)
+        ?? throw new KeyNotFoundException($"Level '{levelId}' not found.");
+
+    internal void AddLevel(Level level) => _levels.Add(level);
 }
