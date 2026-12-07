@@ -115,6 +115,11 @@ public static class ProjectSerializer
                 Id = r.Id, Min = new PointDto { X = r.Min.X, Y = r.Min.Y }, Max = new PointDto { X = r.Max.X, Y = r.Max.Y },
                 Kind = r.Kind, Pitch = r.Pitch, RidgeAlongY = r.RidgeAlongY, Overhang = r.Overhang, Flip = r.Flip, KneeWall = r.KneeWall,
             }).ToList(),
+            Furniture = level.Furniture.Select(f => new FurnitureDto
+            {
+                Id = f.Id, Type = f.Type, X = f.Position.X, Y = f.Position.Y, Rotation = f.Rotation,
+                Width = f.Width, Depth = f.Depth, Height = f.Height,
+            }).ToList(),
             Openings = level.Openings.Select(o => new OpeningDto
             {
                 Id = o.Id, WallId = o.WallId, Kind = o.Kind, Offset = o.Offset, Width = o.Width, Height = o.Height,
@@ -193,6 +198,13 @@ public static class ProjectSerializer
                     r.RidgeAlongY, r.Overhang, r.Flip, r.KneeWall);
                 if (RoofLayout.Validate(roof) is { } reason) throw new ProjectFormatException($"Dach '{r.Id}' ist ungültig: {reason}");
                 level.RoofList.Add(roof);
+            }
+            foreach (var f in l.Furniture ?? [])
+            {
+                Unique(ids, f.Id, "Möbel");
+                var furniture = new Furniture(f.Id, f.Type, new Point2(f.X, f.Y), f.Rotation, f.Width, f.Depth, f.Height);
+                if (FurnitureLayout.Validate(furniture) is { } reason) throw new ProjectFormatException($"Möbel '{f.Id}' ist ungültig: {reason}");
+                level.FurnitureList.Add(furniture);
             }
             foreach (var r in l.RoomInfos)
             {

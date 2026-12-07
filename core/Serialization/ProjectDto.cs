@@ -33,6 +33,19 @@ internal sealed class LevelDto
     public List<RoomInfoDto> RoomInfos { get; set; } = new();
     public List<StairDto> Stairs { get; set; } = new(); // optional, added in M6
     public List<RoofDto> Roofs { get; set; } = new(); // optional, added with the roof tool
+    public List<FurnitureDto> Furniture { get; set; } = new(); // optional, added with furniture
+}
+
+internal sealed class FurnitureDto
+{
+    public string Id { get; set; } = "";
+    public string Type { get; set; } = "";
+    public int X { get; set; }
+    public int Y { get; set; }
+    public int Rotation { get; set; }
+    public int Width { get; set; }
+    public int Depth { get; set; }
+    public int Height { get; set; }
 }
 
 internal sealed class RoofDto

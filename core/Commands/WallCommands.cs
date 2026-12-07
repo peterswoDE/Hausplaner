@@ -69,7 +69,8 @@ public sealed class MoveNodesCommand(Project project, string levelId, IReadOnlyC
 public sealed class DeleteElementsCommand(
     Project project, string levelId, IReadOnlyCollection<string> wallIds, IReadOnlyCollection<string> nodeIds,
     IReadOnlyCollection<string>? zoneIds = null, IReadOnlyCollection<string>? openingIds = null,
-    IReadOnlyCollection<string>? stairIds = null, IReadOnlyCollection<string>? roofIds = null)
+    IReadOnlyCollection<string>? stairIds = null, IReadOnlyCollection<string>? roofIds = null,
+    IReadOnlyCollection<string>? furnitureIds = null)
     : LevelEditCommand(project, levelId)
 {
     public override string Description => "Löschen";
@@ -82,12 +83,14 @@ public sealed class DeleteElementsCommand(
         var openings = (openingIds ?? []).ToHashSet();
         var stairs = (stairIds ?? []).ToHashSet();
         var roofs = (roofIds ?? []).ToHashSet();
+        var furniture = (furnitureIds ?? []).ToHashSet();
         var removed = level.WallList.RemoveAll(w => walls.Contains(w.Id) || nodes.Contains(w.A) || nodes.Contains(w.B));
         removed += level.NodeList.RemoveAll(n => nodes.Contains(n.Id));
         removed += level.FloorZoneList.RemoveAll(z => zones.Contains(z.Id));
         removed += level.OpeningList.RemoveAll(o => openings.Contains(o.Id)); // openings of deleted walls go in Normalize
         removed += level.StairList.RemoveAll(s => stairs.Contains(s.Id));
         removed += level.RoofList.RemoveAll(r => roofs.Contains(r.Id));
+        removed += level.FurnitureList.RemoveAll(f => furniture.Contains(f.Id));
         return removed > 0;
     }
 }
