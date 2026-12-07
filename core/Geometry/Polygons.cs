@@ -39,8 +39,9 @@ public static class Polygons
     public static bool Contains(IReadOnlyList<PointD> polygon, PointD p) => Contains([polygon], p);
 
     /// <summary>
-    /// A point well inside the area described by <paramref name="paths"/> (even-odd), suitable for labels and anchors:
-    /// the middle of the widest horizontal span over several scan lines.
+    /// A point well inside the area described by <paramref name="paths"/> (even-odd), suitable for labels and anchors.
+    /// Candidates are span midpoints on several scan lines, re-centred vertically; the one with the largest
+    /// clearance (smaller of horizontal and vertical extent through it) wins.
     /// </summary>
     public static PointD InteriorPoint(IReadOnlyList<IReadOnlyList<PointD>> paths)
     {
@@ -49,34 +50,51 @@ public static class Polygons
         var minY = all.Min(p => p.Y);
         var maxY = all.Max(p => p.Y);
         PointD best = all[0];
-        var bestWidth = -1.0;
+        var bestScore = -1.0;
         const int lines = 15;
-        for (var k = 1; k <= lines; k++)
+        for (var k = 0; k < lines; k++)
         {
-            // Scan lines symmetric around the middle first, so symmetric shapes get a centred label.
-            var t = 0.5 + (k % 2 == 0 ? 1 : -1) * (k / 2) / (double)(lines + 1);
-            var y = minY + (maxY - minY) * t;
-            var xs = new List<double>();
-            foreach (var path in paths)
-            {
-                for (int i = 0, j = path.Count - 1; i < path.Count; j = i++)
-                {
-                    var a = path[i];
-                    var b = path[j];
-                    if ((a.Y > y) != (b.Y > y)) xs.Add(a.X + (y - a.Y) * (b.X - a.X) / (b.Y - a.Y));
-                }
-            }
-            xs.Sort();
+            var y = minY + (maxY - minY) * (k + 0.5) / lines;
+            var xs = Crossings(paths, y, horizontal: true);
             for (var i = 0; i + 1 < xs.Count; i += 2)
             {
-                var width = xs[i + 1] - xs[i];
-                if (width > bestWidth * 1.05) // prefer earlier (more central) lines on near ties
+                var x = (xs[i] + xs[i + 1]) / 2;
+                if (Span(Crossings(paths, x, horizontal: false), y) is not var (y0, y1)) continue;
+                var cy = (y0 + y1) / 2;
+                if (Span(Crossings(paths, cy, horizontal: true), x) is not var (x0, x1)) continue;
+                var score = Math.Min(x1 - x0, y1 - y0);
+                if (score > bestScore + 1e-6)
                 {
-                    bestWidth = width;
-                    best = new PointD((xs[i] + xs[i + 1]) / 2, y);
+                    bestScore = score;
+                    best = new PointD((x0 + x1) / 2, cy);
                 }
             }
         }
         return best;
+    }
+
+    /// <summary>Sorted crossings of a horizontal (y = c) or vertical (x = c) line with all path edges.</summary>
+    private static List<double> Crossings(IReadOnlyList<IReadOnlyList<PointD>> paths, double c, bool horizontal)
+    {
+        var result = new List<double>();
+        foreach (var path in paths)
+        {
+            for (int i = 0, j = path.Count - 1; i < path.Count; j = i++)
+            {
+                var (a, b) = (path[i], path[j]);
+                var (ac, bc, ao, bo) = horizontal ? (a.Y, b.Y, a.X, b.X) : (a.X, b.X, a.Y, b.Y);
+                if ((ac > c) != (bc > c)) result.Add(ao + (c - ac) * (bo - ao) / (bc - ac));
+            }
+        }
+        result.Sort();
+        return result;
+    }
+
+    /// <summary>The inside interval (even-odd) containing <paramref name="v"/>, if any.</summary>
+    private static (double, double)? Span(List<double> crossings, double v)
+    {
+        for (var i = 0; i + 1 < crossings.Count; i += 2)
+            if (crossings[i] <= v && v <= crossings[i + 1]) return (crossings[i], crossings[i + 1]);
+        return null;
     }
 }

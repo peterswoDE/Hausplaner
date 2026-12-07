@@ -96,6 +96,32 @@ public class RoomDetectionTests
     }
 
     [Fact]
+    public void LabelPoint_KeepsClearOfWallsStickingIntoTheRoom()
+    {
+        var plan = new Plan();
+        plan.Rect(0, 0, 6000, 5000);
+        plan.Wall(0, 2500, 3500, 2500, 240);
+
+        var room = Assert.Single(Rooms(plan));
+
+        Assert.True(Polygons.Contains(room.Floor, room.LabelPoint));
+        var stubDistance = SegmentMath.DistanceToSegment(room.LabelPoint, new PointD(0, 2500), new PointD(3500, 2500));
+        Assert.True(stubDistance > 900, $"label {room.LabelPoint} only {stubDistance:0} mm from the stub wall");
+    }
+
+    [Fact]
+    public void LabelPoint_OfRectangle_IsCentred()
+    {
+        var plan = new Plan();
+        plan.Rect(0, 0, 5000, 4000);
+
+        var p = Assert.Single(Rooms(plan)).LabelPoint;
+
+        Assert.Equal(2500, p.X, 0);
+        Assert.InRange(p.Y, 1700, 2300);
+    }
+
+    [Fact]
     public void SeparateHouses_AreSeparateRooms()
     {
         var plan = new Plan();

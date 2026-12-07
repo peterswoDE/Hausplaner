@@ -56,6 +56,22 @@ public class EditCommandTests
     }
 
     [Fact]
+    public void Clear_ForgetsHistoryAndNotifies()
+    {
+        var plan = new Plan();
+        plan.Wall(0, 0, 1000, 0);
+        plan.Stack.Undo();
+        var notified = false;
+        plan.Stack.Changed += _ => notified = true;
+
+        plan.Stack.Clear();
+
+        Assert.False(plan.Stack.CanUndo);
+        Assert.False(plan.Stack.CanRedo);
+        Assert.True(notified);
+    }
+
+    [Fact]
     public void MoveNode_MovesConnectedWallEnds()
     {
         var plan = new Plan();

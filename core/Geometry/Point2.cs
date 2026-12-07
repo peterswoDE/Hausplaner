@@ -39,4 +39,7 @@ public readonly record struct PointD(double X, double Y)
     public static double Dot(PointD a, PointD b) => a.X * b.X + a.Y * b.Y;
     public static double Cross(PointD a, PointD b) => a.X * b.Y - a.Y * b.X;
     public static double Distance(PointD a, PointD b) => (a - b).Length;
+
+    // The record's generated ToString would recurse through Left/Right.
+    public override string ToString() => FormattableString.Invariant($"({X:0.###}, {Y:0.###})");
 }

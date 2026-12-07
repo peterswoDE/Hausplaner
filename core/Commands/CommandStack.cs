@@ -51,6 +51,14 @@ public sealed class CommandStack
         return Execute(replacement);
     }
 
+    /// <summary>Forgets all history (e.g. after loading another project).</summary>
+    public void Clear()
+    {
+        _undo.Clear();
+        _redo.Clear();
+        Changed?.Invoke(new ModelChange(null));
+    }
+
     public bool Undo()
     {
         if (!_undo.TryPop(out var command)) return false;

@@ -29,6 +29,13 @@ public class ProjectTests
     }
 
     [Fact]
+    public void Points_FormatAsCoordinates()
+    {
+        Assert.Equal("(1, -2)", new Hausplaner.Core.Geometry.Point2(1, -2).ToString());
+        Assert.Equal("(1.5, -2)", new Hausplaner.Core.Geometry.PointD(1.5, -2).ToString());
+    }
+
+    [Fact]
     public void GetLevel_UnknownId_Throws()
     {
         Assert.Throws<KeyNotFoundException>(() => Project.CreateNew().GetLevel("nope"));
