@@ -157,7 +157,7 @@ public partial class HouseView3D : SubViewportContainer
                     : FloorLayout.ComputeAll(RoomDetection.Detect(level), level, settings, StairLayout.FloorHoles(_context.Project, level));
                 node.AddChild(BuildFurniture(level, floors));
             }
-            if (level == levels.MinBy(l => l.Elevation))
+            if (level == _context.Project.GroundLevel)
             {
                 // Terrain with the house cut out, so sunken floors are not covered by the ground.
                 var ground = MeshConverter.ToInstance(current

@@ -4,10 +4,11 @@
 
 Ein Fenster, links Werkzeugleiste, rechts Eigenschaften der Auswahl, Mitte die Arbeitsfläche.
 **Tab** wechselt zwischen 2D-Grundriss und 3D-Ansicht (später optional geteilte Ansicht).
-Geschoss-Umschalter oben (EG / OG / +), **Bild↑/Bild↓** wechseln das Geschoss. „+“ legt ein Geschoss oben an und
-übernimmt die Außenwände und die tragenden Wände. Das Geschoss darunter ist blass zu sehen (Wandumrisse), Treppen von unten erscheinen
+Geschoss-Umschalter oben (KG / EG / OG / „+ oben“ / „+ Keller“), **Bild↑/Bild↓** wechseln das Geschoss. „+ oben“
+legt ein Geschoss oben an, „+ Keller“ eines unter dem untersten (KG, 2. KG …); beide übernehmen die Außenwände und die
+tragenden Wände des Nachbargeschosses. Das Erdgeschoss bleibt immer auf ±0 (dort liegt das Gelände). Das Geschoss darunter ist blass zu sehen (Wandumrisse), Treppen von unten erscheinen
 als gestrichelte Deckenöffnung. Ohne Auswahl zeigt das Panel Name, Raumhöhe und Deckenstärke des Geschosses
-(darüberliegende rücken automatisch mit) und „Geschoss löschen“. Rückgängig auf einem anderen Geschoss wechselt dorthin.
+(darüberliegende rücken automatisch mit, bei Kellern rücken die darunterliegenden) und „Geschoss löschen“. Rückgängig auf einem anderen Geschoss wechselt dorthin.
 Tragende Wände sind dunkel, nicht tragende heller; umschaltbar im Panel („Tragende Wand“).
 
 ## Werkzeuge (2D)

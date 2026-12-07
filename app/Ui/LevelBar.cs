@@ -32,9 +32,16 @@ public partial class LevelBar : PanelContainer
         row.AddChild(new Label { Text = "  Geschoss:" });
         _levels = new HBoxContainer();
         row.AddChild(_levels);
-        var add = new Button { Text = "+", TooltipText = "Neues Geschoss oben anlegen (übernimmt die tragenden Wände)", FocusMode = FocusModeEnum.None };
+        var add = new Button { Text = "+ oben", TooltipText = "Neues Geschoss oben anlegen (übernimmt Außenwände und tragende Wände)", FocusMode = FocusModeEnum.None };
         add.Pressed += AddLevel;
         row.AddChild(add);
+        var basement = new Button { Text = "+ Keller", TooltipText = "Kellergeschoss unter dem untersten Geschoss anlegen (übernimmt dessen Außenwände und tragende Wände)", FocusMode = FocusModeEnum.None };
+        basement.Pressed += () =>
+        {
+            var command = new AddBasementCommand(_context.Project);
+            if (_context.Stack.Execute(command)) _context.SetLevel(command.NewLevelId!);
+        };
+        row.AddChild(basement);
         row.AddChild(new Control { SizeFlagsHorizontal = SizeFlags.ExpandFill });
         _cutAway = new Button
         {

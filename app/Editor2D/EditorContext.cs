@@ -19,7 +19,7 @@ public sealed class EditorContext
     public EditorContext(Project project)
     {
         Project = project;
-        LevelId = project.Levels[0].Id;
+        LevelId = project.GroundLevel.Id;
         Stack.Changed += change =>
         {
             InvalidateCaches();
@@ -157,7 +157,7 @@ public sealed class EditorContext
     public void LoadProject(Project project, string? filePath)
     {
         Project = project;
-        LevelId = project.Levels[0].Id;
+        LevelId = project.GroundLevel.Id;
         InvalidateCaches();
         FilePath = filePath;
         Select(null, null);

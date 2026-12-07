@@ -41,8 +41,12 @@ IDs sind kurze Strings (`"w_8f3a"`), stabil über Speichern/Laden.
 - Die Liste `levels[]` ist von unten nach oben sortiert. Geschosse **stapeln sich** (M6): Ändert ein Command
   Wandhöhe oder Deckenstärke, werden alle darüberliegenden neu gesetzt:
   `elevation(n+1) = elevation(n) + wallHeight(n) + slabThickness(n)`. Beim Laden bleiben gespeicherte Werte unverändert.
-- Ein neues Geschoss kommt immer oben drauf (Name OG, 2. OG, …) und übernimmt die **Außenwände und tragenden Wände** des
-  Geschosses darunter (gleiche Dicke, ohne Öffnungen; kollineare Teilstücke werden wieder zu einer Wand).
+- Keller (M-Nachtrag): Geschosse unter dem Erdgeschoss haben eine negative `elevation`. Das **Erdgeschoss** ist das
+  unterste Geschoss mit `elevation ≥ 0` (`Project.GroundLevel`); es behält beim Stapeln seine Höhe, darüber wird nach
+  oben, darunter nach unten gestapelt (`elevation(k) = elevation(k+1) − wallHeight(k) − slabThickness(k)`). Das
+  Gelände liegt am Erdgeschossboden. Kein neues Feld im Dateiformat.
+- Ein neues Geschoss kommt oben drauf (Name OG, 2. OG, …), ein Keller unten drunter (KG, 2. KG, …) ; beide übernehmen die **Außenwände und tragenden Wände** des
+  Nachbargeschosses (gleiche Dicke, ohne Öffnungen; kollineare Teilstücke werden wieder zu einer Wand).
   Alles andere wird neu gezeichnet. Löschen nimmt das Geschoss mit Inhalt weg; das letzte bleibt.
 
 ## WallNode, Wall
