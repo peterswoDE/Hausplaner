@@ -1,5 +1,6 @@
 using Hausplaner.Core.Commands;
 using Hausplaner.Core.Geometry;
+using Hausplaner.Core.Model;
 
 namespace Hausplaner.Core.Tests.Commands;
 
@@ -174,6 +175,61 @@ public class EditCommandTests
         Assert.Single(plan.Level.Walls);
         Assert.Equal(2, plan.Level.Nodes.Count);
         plan.Stack.Undo();
+        Assert.Equal(2, plan.Level.Walls.Count);
+    }
+
+    [Fact]
+    public void DeleteTWall_JoinsTheSplitWallAgain()
+    {
+        var plan = new Plan();
+        plan.Wall(0, 0, 6000, 0);
+        plan.Wall(2000, 0, 2000, 3000);
+        var t = plan.Level.Walls.Single(w => plan.HasWallId(w.Id, 2000, 0, 2000, 3000));
+
+        plan.Stack.Execute(new DeleteElementsCommand(plan.Project, plan.Level.Id, [t.Id], []));
+
+        Assert.Single(plan.Level.Walls);
+        Assert.True(plan.HasWall(0, 0, 6000, 0));
+        Assert.Equal(2, plan.Level.Nodes.Count);
+        plan.AssertInvariants();
+        plan.Stack.Undo();
+        Assert.Equal(3, plan.Level.Walls.Count);
+    }
+
+    [Fact]
+    public void DeleteTWall_KeepsOpeningsOfBothPiecesInPlace()
+    {
+        var plan = new Plan();
+        plan.Wall(0, 0, 6000, 0);
+        plan.Wall(2000, 0, 2000, 3000);
+        var left = plan.Level.Walls.Single(w => plan.HasWallId(w.Id, 0, 0, 2000, 0));
+        var right = plan.Level.Walls.Single(w => plan.HasWallId(w.Id, 2000, 0, 6000, 0));
+        var t = plan.Level.Walls.Single(w => plan.HasWallId(w.Id, 2000, 0, 2000, 3000));
+        plan.Stack.Execute(new AddOpeningCommand(plan.Project, plan.Level.Id, left.Id, OpeningKind.Door, 1000, 885, 2010, 0));
+        plan.Stack.Execute(new AddOpeningCommand(plan.Project, plan.Level.Id, right.Id, OpeningKind.Window, 2000, 1010, 1260, 900));
+
+        plan.Stack.Execute(new DeleteElementsCommand(plan.Project, plan.Level.Id, [t.Id], []));
+
+        var wall = Assert.Single(plan.Level.Walls);
+        var a = plan.Level.GetNode(wall.A).Position;
+        // Centres in plan coordinates stay at x = 1000 (door) and x = 4000 (window).
+        int X(Opening o) => a.X == 0 ? o.Offset : 6000 - o.Offset;
+        Assert.Equal(1000, X(plan.Level.Openings.Single(o => o.Kind == OpeningKind.Door)));
+        Assert.Equal(4000, X(plan.Level.Openings.Single(o => o.Kind == OpeningKind.Window)));
+        Assert.All(plan.Level.Openings, o => Assert.Equal(wall.Id, o.WallId));
+    }
+
+    [Fact]
+    public void DeleteTWall_DoesNotJoinWallsOfDifferentThickness()
+    {
+        var plan = new Plan();
+        plan.Wall(0, 0, 2000, 0, 240);
+        plan.Wall(2000, 0, 6000, 0, 115);
+        plan.Wall(2000, 0, 2000, 3000);
+        var t = plan.Level.Walls.Single(w => plan.HasWallId(w.Id, 2000, 0, 2000, 3000));
+
+        plan.Stack.Execute(new DeleteElementsCommand(plan.Project, plan.Level.Id, [t.Id], []));
+
         Assert.Equal(2, plan.Level.Walls.Count);
     }
 

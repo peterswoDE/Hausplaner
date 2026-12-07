@@ -30,9 +30,10 @@ internal static class WallGraph
 
     /// <summary>
     /// Joins two walls that meet in a node with no other wall when they are collinear and alike (thickness, height,
-    /// load-bearing) and carry no openings. Used when copying walls into a new storey, where split points are meaningless.
+    /// load-bearing, to roof). Openings move onto the joined wall. Used when copying walls into a new storey and after
+    /// deleting a wall that split another one (T-junction); <paramref name="onlyNodes"/> limits it to those nodes.
     /// </summary>
-    internal static void MergeCollinear(Level level)
+    internal static void MergeCollinear(Level level, IReadOnlySet<string>? onlyNodes = null)
     {
         var merged = true;
         while (merged)
@@ -40,14 +41,28 @@ internal static class WallGraph
             merged = false;
             foreach (var node in level.NodeList.ToList())
             {
+                if (onlyNodes is not null && !onlyNodes.Contains(node.Id)) continue;
                 var walls = level.WallsAt(node.Id).ToList();
                 if (walls.Count != 2) continue;
                 var (w1, w2) = (walls[0], walls[1]);
                 if (w1.Thickness != w2.Thickness || w1.Height != w2.Height || w1.LoadBearing != w2.LoadBearing || w1.ToRoof != w2.ToRoof) continue;
-                if (level.OpeningList.Exists(o => o.WallId == w1.Id || o.WallId == w2.Id)) continue;
                 var a = level.GetNode(w1.Other(node.Id)).Position;
                 var b = level.GetNode(w2.Other(node.Id)).Position;
                 if (Point2.Cross(node.Position - a, b - node.Position) != 0 || Point2.Dot(node.Position - a, b - node.Position) <= 0) continue;
+                // The joined wall runs a → node → b. Openings keep their place; a reversed piece flips their sides.
+                var length1 = Length(level, w1);
+                var length2 = Length(level, w2);
+                var openings = level.OpeningList;
+                for (var k = 0; k < openings.Count; k++)
+                {
+                    var o = openings[k];
+                    if (o.WallId == w1.Id && w1.A != w1.Other(node.Id))
+                        openings[k] = o with { Offset = length1 - o.Offset, Flip = !o.Flip, HingeAtB = !o.HingeAtB };
+                    else if (o.WallId == w2.Id)
+                        openings[k] = w2.A == node.Id
+                            ? o with { WallId = w1.Id, Offset = length1 + o.Offset }
+                            : o with { WallId = w1.Id, Offset = length1 + length2 - o.Offset, Flip = !o.Flip, HingeAtB = !o.HingeAtB };
+                }
                 var i = level.WallList.IndexOf(w1);
                 level.WallList[i] = w1 with { A = w1.Other(node.Id), B = w2.Other(node.Id) };
                 level.WallList.Remove(w2);

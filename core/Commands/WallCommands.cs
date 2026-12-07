@@ -84,6 +84,9 @@ public sealed class DeleteElementsCommand(
         var stairs = (stairIds ?? []).ToHashSet();
         var roofs = (roofIds ?? []).ToHashSet();
         var furniture = (furnitureIds ?? []).ToHashSet();
+        // End nodes of removed walls: a wall split there by the removed one (T-junction) becomes one wall again.
+        var ends = level.WallList.Where(w => walls.Contains(w.Id) || nodes.Contains(w.A) || nodes.Contains(w.B))
+            .SelectMany(w => new[] { w.A, w.B }).Where(n => !nodes.Contains(n)).ToHashSet();
         var removed = level.WallList.RemoveAll(w => walls.Contains(w.Id) || nodes.Contains(w.A) || nodes.Contains(w.B));
         removed += level.NodeList.RemoveAll(n => nodes.Contains(n.Id));
         removed += level.FloorZoneList.RemoveAll(z => zones.Contains(z.Id));
@@ -91,6 +94,7 @@ public sealed class DeleteElementsCommand(
         removed += level.StairList.RemoveAll(s => stairs.Contains(s.Id));
         removed += level.RoofList.RemoveAll(r => roofs.Contains(r.Id));
         removed += level.FurnitureList.RemoveAll(f => furniture.Contains(f.Id));
+        if (ends.Count > 0) Geometry.WallGraph.MergeCollinear(level, ends);
         return removed > 0;
     }
 }
