@@ -6,7 +6,7 @@ namespace Hausplaner.Core.Tests.Commands;
 public class LevelCommandTests
 {
     [Fact]
-    public void AddLevel_StacksOnTop_CopiesOnlyLoadBearingWalls()
+    public void AddLevel_StacksOnTop_CopiesExteriorWallsButNotPlainInteriorWalls()
     {
         var plan = new Plan();
         plan.Stack.Execute(new AddRectangleCommand(plan.Project, plan.Level.Id, new(0, 0), new(8000, 5000), 240, loadBearing: true));
@@ -26,6 +26,24 @@ public class LevelCommandTests
         Assert.Single(plan.Project.Levels);
         plan.Stack.Redo();
         Assert.Same(og, plan.Project.Levels[1]);
+    }
+
+    [Fact]
+    public void AddLevel_CopiesExteriorWallsThatAreNotLoadBearing_AndLoadBearingInteriorWalls()
+    {
+        var plan = new Plan();
+        plan.Stack.Execute(new AddRectangleCommand(plan.Project, plan.Level.Id, new(0, 0), new(8000, 5000), 240));
+        plan.Stack.Execute(new AddWallCommand(plan.Project, plan.Level.Id, new(3000, 0), new(3000, 5000), 175, loadBearing: true));
+        plan.Wall(3000, 2500, 8000, 2500, 115); // interior, not load-bearing
+        var cmd = new AddLevelCommand(plan.Project);
+
+        Assert.True(plan.Stack.Execute(cmd));
+
+        var og = plan.Project.GetLevel(cmd.NewLevelId!);
+        Assert.Equal(7, og.Walls.Count); // top and bottom stay split at the load-bearing wall
+        Assert.Equal(6, og.Walls.Count(w => w.Thickness == 240 && !w.LoadBearing));
+        Assert.Single(og.Walls, w => w.Thickness == 175 && w.LoadBearing);
+        Assert.DoesNotContain(og.Walls, w => w.Thickness == 115);
     }
 
     [Fact]

@@ -41,7 +41,7 @@ IDs sind kurze Strings (`"w_8f3a"`), stabil über Speichern/Laden.
 - Die Liste `levels[]` ist von unten nach oben sortiert. Geschosse **stapeln sich** (M6): Ändert ein Command
   Wandhöhe oder Deckenstärke, werden alle darüberliegenden neu gesetzt:
   `elevation(n+1) = elevation(n) + wallHeight(n) + slabThickness(n)`. Beim Laden bleiben gespeicherte Werte unverändert.
-- Ein neues Geschoss kommt immer oben drauf (Name OG, 2. OG, …) und übernimmt die **tragenden Wände** des
+- Ein neues Geschoss kommt immer oben drauf (Name OG, 2. OG, …) und übernimmt die **Außenwände und tragenden Wände** des
   Geschosses darunter (gleiche Dicke, ohne Öffnungen; kollineare Teilstücke werden wieder zu einer Wand).
   Alles andere wird neu gezeichnet. Löschen nimmt das Geschoss mit Inhalt weg; das letzte bleibt.
 

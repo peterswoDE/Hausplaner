@@ -67,7 +67,7 @@ public abstract class ProjectLevelsCommand(Project project) : ICommand
 
 /// <summary>
 /// Adds a storey on top of the house. It starts at the top of the level below and takes over that level's
-/// load-bearing walls (docs/03-datenmodell.md → Level); everything else is drawn anew.
+/// exterior and load-bearing walls (docs/03-datenmodell.md → Level); everything else is drawn anew.
 /// </summary>
 public sealed class AddLevelCommand(Project project) : ProjectLevelsCommand(project)
 {
@@ -83,19 +83,40 @@ public sealed class AddLevelCommand(Project project) : ProjectLevelsCommand(proj
         {
             Name = NextName(Project), WallHeight = below.WallHeight, SlabThickness = below.SlabThickness,
         };
-        var bearing = below.Walls.Where(w => w.LoadBearing).ToList();
-        foreach (var w in bearing)
+        var exterior = ExteriorWalls(below);
+        foreach (var w in below.Walls.Where(w => w.LoadBearing || exterior.Contains(w.Id)))
         {
             var a = below.GetNode(w.A).Position;
             var b = below.GetNode(w.B).Position;
             level.WallList.Add(new Wall(level.NewId("w"), LevelEditCommand.NodeAt(level, a), LevelEditCommand.NodeAt(level, b),
-                w.Thickness, LoadBearing: true));
+                w.Thickness, LoadBearing: w.LoadBearing));
         }
         Geometry.WallGraph.Normalize(level);
         Geometry.WallGraph.MergeCollinear(level);
         Project.AddLevel(level);
         NewLevelId = level.Id;
         return true;
+    }
+
+    /// <summary>Walls with a room on exactly one side: the outer walls of the house (and of inner courtyards).</summary>
+    internal static HashSet<string> ExteriorWalls(Level level)
+    {
+        var rooms = Geometry.RoomDetection.Detect(level);
+        var result = new HashSet<string>();
+        foreach (var w in level.Walls)
+        {
+            var a = level.GetNode(w.A).Position.ToPointD();
+            var b = level.GetNode(w.B).Position.ToPointD();
+            var d = b - a;
+            var length = Math.Sqrt(d.X * d.X + d.Y * d.Y);
+            if (length < 1) continue;
+            var mid = (a + b) * 0.5;
+            var n = new Geometry.PointD(-d.Y / length * 10, d.X / length * 10);
+            var left = rooms.Any(r => Geometry.Polygons.Contains(r.Axis, mid + n));
+            var right = rooms.Any(r => Geometry.Polygons.Contains(r.Axis, mid - n));
+            if (left != right) result.Add(w.Id);
+        }
+        return result;
     }
 
     /// <summary>EG → OG → 2. OG → 3. OG …</summary>

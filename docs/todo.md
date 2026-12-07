@@ -6,10 +6,10 @@ in `05-roadmap.md`.
 
 ## Fehler
 
-- [ ] **Gerade Treppe:** Beim Setzen einer geraden Treppe entsteht immer eine Ecke (L); gerade Treppen sind nicht möglich.
-- [ ] **Wände wieder verbinden:** Eine Wand, die von einer einmündenden Wand (T-Stoß) geteilt wurde, bleibt geteilt,
+- [x] **Gerade Treppe:** Beim Setzen einer geraden Treppe entsteht immer eine Ecke (L); gerade Treppen sind nicht möglich.
+- [x] **Wände wieder verbinden:** Eine Wand, die von einer einmündenden Wand (T-Stoß) geteilt wurde, bleibt geteilt,
       wenn die einmündende Wand wieder gelöscht wird. Erwartet: die beiden Teilstücke werden wieder eine Wand.
-- [ ] **Außenwände ins nächste Geschoss:** Beim Anlegen eines Geschosses werden die Außenwände nicht wie geplant
+- [x] **Außenwände ins nächste Geschoss:** Beim Anlegen eines Geschosses werden die Außenwände nicht wie geplant
       übernommen.
 - [ ] **Wände verschiedener Dicke:** Treffen Wände mit unterschiedlicher Dicke aufeinander, rasten sie nur an der
       Achse (Mitte) ein; die Außenkanten haben einen Versatz. Erwartet: bündige Außenkante möglich.
