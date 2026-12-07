@@ -93,6 +93,26 @@ public sealed class EditorContext
     /// <summary>New walls are load-bearing (default for the 24 cm exterior preset).</summary>
     public bool NewWallLoadBearing { get; set; } = true;
 
+    /// <summary>Side of the drawn line new walls lie on (wall tool, seen in drawing direction).</summary>
+    public WallAlign NewWallAlign { get; set; } = WallAlign.Center;
+
+    /// <summary>Where the walls of a new room lie relative to the drawn rectangle (room tool).</summary>
+    public RectangleAlign NewRectangleAlign { get; set; } = RectangleAlign.Center;
+
+    /// <summary>Kind of opening the door tool inserts: door, passage or gate (garage door).</summary>
+    public OpeningKind NewDoorKind { get; set; } = OpeningKind.Door;
+
+    public int NewDoorWidth { get; set; } = Opening.DefaultDoorWidth;
+    public int NewDoorHeight { get; set; } = Opening.DefaultDoorHeight;
+    public int NewGateWidth { get; set; } = Opening.DefaultGateWidth;
+    public int NewGateHeight { get; set; } = Opening.DefaultGateHeight;
+    public int NewWindowWidth { get; set; } = Opening.DefaultWindowWidth;
+    public int NewWindowHeight { get; set; } = Opening.DefaultWindowHeight;
+    public int NewWindowSill { get; set; } = Opening.DefaultWindowSill;
+
+    /// <summary>Edge style for new floor zones.</summary>
+    public EdgeStyle NewZoneEdge { get; set; } = EdgeStyle.Steps;
+
     /// <summary>Width for new stairs (mm).</summary>
     public int StairWidth { get; set; } = Stair.DefaultWidth;
 

@@ -55,13 +55,28 @@ public partial class PropertiesPanel : PanelContainer
     private Tree _library = null!;
     private FurnitureLibrary _models = null!;
     private FurnitureTool _furnitureTool = null!;
-    private bool _showLibrary;
+    private ToolKind _activeTool;
+    private VBoxContainer _roofExtras = null!;
     private bool _updating;
+    private AppSettings _settings = null!;
+    private readonly Button[] _presetButtons = new Button[3];
+    private readonly SpinBox[] _presetSpins = new SpinBox[3];
+    private VBoxContainer _presetEdit = null!;
+    private Label _wallAlignLabel = null!;
+    private OptionButton _wallAlign = null!;
+    private Label _openingFormatLabel = null!;
+    private OptionButton _openingFormat = null!;
+    private Label _zoneEdgeLabel = null!;
 
-    public void Init(EditorContext context, FurnitureLibrary models, FurnitureTool furnitureTool)
+    /// <summary>Standard sizes (Rohbaumaß) offered for doors and garage doors, width × height in mm.</summary>
+    private static readonly (int Width, int Height)[] DoorFormats = [(635, 2010), (760, 2010), (885, 2010), (1010, 2010), (1135, 2010), (885, 2135), (1010, 2135)];
+    private static readonly (int Width, int Height)[] GateFormats = [(2375, 2000), (2500, 2125), (2750, 2125), (3000, 2125), (5000, 2125)];
+
+    public void Init(EditorContext context, FurnitureLibrary models, FurnitureTool furnitureTool, AppSettings settings)
     {
         _context = context;
         _models = models;
+        _settings = settings;
         _furnitureTool = furnitureTool;
         models.Changed += FillLibrary;
         context.SelectionChanged += Refresh;
@@ -96,9 +111,15 @@ public partial class PropertiesPanel : PanelContainer
             MinValue = -EditorContext.MaxZoneHeight, MaxValue = EditorContext.MaxZoneHeight, Step = 10, Suffix = "mm",
             TooltipText = "Auch per Mausrad über der Zone: ±10 mm, mit Shift ±100 mm",
         };
-        _zoneHeight.ValueChanged += v => { if (!_updating) _context.SetSelectedZoneHeight((int)Math.Round(v)); };
+        _zoneHeight.ValueChanged += v =>
+        {
+            if (_updating) return;
+            if (_context.SelectedZoneId is null) _context.NewZoneHeight = (int)Math.Round(v);
+            else _context.SetSelectedZoneHeight((int)Math.Round(v));
+        };
         _zoneBox.AddChild(_zoneHeight);
-        _zoneBox.AddChild(new Label { Text = "Kante" });
+        _zoneEdgeLabel = new Label { Text = "Kante" };
+        _zoneBox.AddChild(_zoneEdgeLabel);
         _zoneEdge = new OptionButton();
         _zoneEdge.AddItem("Stufen", (int)EdgeStyle.Steps);
         _zoneEdge.AddItem("Senkrechte Kante", (int)EdgeStyle.Wall);
@@ -110,8 +131,14 @@ public partial class PropertiesPanel : PanelContainer
         _openingKind = new OptionButton();
         _openingKind.AddItem("Tür", (int)OpeningKind.Door);
         _openingKind.AddItem("Durchgang (ohne Tür)", (int)OpeningKind.Passage);
+        _openingKind.AddItem("Garagentor", (int)OpeningKind.Gate);
         _openingKind.ItemSelected += i => SetOpening(kind: (OpeningKind)_openingKind.GetItemId((int)i));
         _openingBox.AddChild(_openingKind);
+        _openingFormatLabel = new Label { Text = "Format (Rohbaumaß)" };
+        _openingBox.AddChild(_openingFormatLabel);
+        _openingFormat = new OptionButton();
+        _openingFormat.ItemSelected += OnOpeningFormatSelected;
+        _openingBox.AddChild(_openingFormat);
         _openingWidth = OpeningSpin("Breite", 300, 6000, v => SetOpening(width: v));
         _openingHeight = OpeningSpin("Höhe", 200, 4000, v => SetOpening(height: v));
         _openingSillLabel = new Label { Text = "Brüstungshöhe" };
@@ -135,13 +162,52 @@ public partial class PropertiesPanel : PanelContainer
         box.AddChild(_thicknessBox);
         _thicknessLabel = new Label();
         _thicknessBox.AddChild(_thicknessLabel);
-        _thickness = new SpinBox { MinValue = 50, MaxValue = 600, Step = 5, Suffix = "mm" };
+        _thickness = new SpinBox { MinValue = 50, MaxValue = 1000, Step = 5, Suffix = "mm" };
         _thickness.ValueChanged += OnThicknessChanged;
         _thicknessBox.AddChild(_thickness);
         var presets = new HBoxContainer();
         _thicknessBox.AddChild(presets);
-        presets.AddChild(Preset("24 cm außen", Wall.DefaultExteriorThickness, loadBearing: true));
-        presets.AddChild(Preset("11,5 cm innen", Wall.DefaultInteriorThickness, loadBearing: false));
+        for (var i = 0; i < 3; i++)
+        {
+            var index = i;
+            var b = new Button { FocusMode = FocusModeEnum.None, SizeFlagsHorizontal = SizeFlags.ExpandFill };
+            b.Pressed += () => ApplyPreset(_settings.WallPresets[index]);
+            _presetButtons[i] = b;
+            presets.AddChild(b);
+        }
+        var editPresets = new Button
+        {
+            Text = "✎", ToggleMode = true, FocusMode = FocusModeEnum.None,
+            TooltipText = "Vorgaben anpassen (gelten für alle Projekte)",
+        };
+        presets.AddChild(editPresets);
+        _presetEdit = new VBoxContainer { Visible = false };
+        _thicknessBox.AddChild(_presetEdit);
+        _presetEdit.AddChild(new Label { Text = "Vorgaben für die drei Schaltflächen" });
+        var presetRow = new HBoxContainer();
+        _presetEdit.AddChild(presetRow);
+        for (var i = 0; i < 3; i++)
+        {
+            var index = i;
+            var spin = new SpinBox { MinValue = 50, MaxValue = 1000, Step = 5, Suffix = "mm", SizeFlagsHorizontal = SizeFlags.ExpandFill };
+            spin.ValueChanged += v =>
+            {
+                if (_updating) return;
+                _settings.WallPresets[index] = (int)Math.Round(v);
+                _settings.Save();
+                UpdatePresetButtons();
+            };
+            _presetSpins[i] = spin;
+            presetRow.AddChild(spin);
+        }
+        editPresets.Toggled += on => _presetEdit.Visible = on;
+        UpdatePresetButtons();
+        _wallAlignLabel = new Label { Text = "Lage zur Linie" };
+        _thicknessBox.AddChild(_wallAlignLabel);
+        _wallAlign = new OptionButton { TooltipText = "Auf welcher Seite der gezeichneten Linie die Wand liegt. Bei „links“/„rechts“ bleibt die Linie eine Wandkante, auch wenn die Wand dicker wird." };
+        for (var i = 0; i < 3; i++) _wallAlign.AddItem("", i);
+        _wallAlign.ItemSelected += OnWallAlignSelected;
+        _thicknessBox.AddChild(_wallAlign);
         _loadBearing = new CheckBox
         {
             Text = "Tragende Wand", FocusMode = FocusModeEnum.None,
@@ -174,16 +240,18 @@ public partial class PropertiesPanel : PanelContainer
         _roofPitch = new SpinBox { MinValue = Roof.MinPitch, MaxValue = Roof.MaxPitch, Step = 1, Suffix = "°" };
         _roofPitch.ValueChanged += v => EditRoof(r => r with { Pitch = (int)Math.Round(v) }, "Dachneigung ändern");
         _roofBox.AddChild(_roofPitch);
-        _roofBox.AddChild(new Label { Text = "Dachüberstand" });
+        _roofExtras = new VBoxContainer();
+        _roofBox.AddChild(_roofExtras);
+        _roofExtras.AddChild(new Label { Text = "Dachüberstand" });
         _roofOverhang = new SpinBox { MinValue = 0, MaxValue = Roof.MaxOverhang, Step = 50, Suffix = "mm" };
         _roofOverhang.ValueChanged += v => EditRoof(r => r with { Overhang = (int)Math.Round(v) }, "Dachüberstand ändern");
-        _roofBox.AddChild(_roofOverhang);
-        _roofBox.AddChild(new Label { Text = "Kniestock (Traufe über Wandoberkante)" });
+        _roofExtras.AddChild(_roofOverhang);
+        _roofExtras.AddChild(new Label { Text = "Kniestock (Traufe über Wandoberkante)" });
         _roofKneeWall = new SpinBox { MinValue = 0, MaxValue = Roof.MaxKneeWall, Step = 50, Suffix = "mm" };
         _roofKneeWall.ValueChanged += v => EditRoof(r => r with { KneeWall = (int)Math.Round(v) }, "Kniestock ändern");
-        _roofBox.AddChild(_roofKneeWall);
+        _roofExtras.AddChild(_roofKneeWall);
         var roofButtons = new HBoxContainer();
-        _roofBox.AddChild(roofButtons);
+        _roofExtras.AddChild(roofButtons);
         _roofTurn = new Button { Text = "First drehen", FocusMode = FocusModeEnum.None, SizeFlagsHorizontal = SizeFlags.ExpandFill };
         _roofTurn.Pressed += () => EditRoof(r => r with { RidgeAlongY = !r.RidgeAlongY }, "First drehen");
         _roofFlip = new Button { Text = "Gefälle umkehren", FocusMode = FocusModeEnum.None, SizeFlagsHorizontal = SizeFlags.ExpandFill };
@@ -272,13 +340,16 @@ public partial class PropertiesPanel : PanelContainer
         Refresh();
     }
 
-    /// <summary>With the furniture tool active and nothing selected, the panel shows the furniture library.</summary>
-    public bool ShowLibrary
+    /// <summary>
+    /// The active tool: with nothing selected the panel shows its settings for new elements (wall thickness, door
+    /// format, zone height …; the furniture tool shows the library), the select tool shows the level.
+    /// </summary>
+    public ToolKind ActiveTool
     {
-        get => _showLibrary;
+        get => _activeTool;
         set
         {
-            _showLibrary = value;
+            _activeTool = value;
             Refresh();
         }
     }
@@ -363,15 +434,71 @@ public partial class PropertiesPanel : PanelContainer
         if (_roomBox.Visible) _roomName.GrabFocus();
     }
 
-    private Button Preset(string text, int value, bool loadBearing)
+    /// <summary>Thick walls (from 17,5 cm) are load-bearing by default when a preset is picked for new walls.</summary>
+    private void ApplyPreset(int value)
     {
-        var b = new Button { Text = text, FocusMode = FocusModeEnum.None, SizeFlagsHorizontal = SizeFlags.ExpandFill };
-        b.Pressed += () =>
+        _thickness.Value = value;
+        if (_context.SelectedWallId is null) _loadBearing.ButtonPressed = value >= 175;
+    }
+
+    private void UpdatePresetButtons()
+    {
+        for (var i = 0; i < 3; i++)
         {
-            _thickness.Value = value;
-            if (_context.SelectedWallId is null) _loadBearing.ButtonPressed = loadBearing; // defaults for new walls
-        };
-        return b;
+            var t = _settings.WallPresets[i];
+            _presetButtons[i].Text = $"{t / 10.0:0.#} cm";
+            _presetButtons[i].TooltipText = t >= 175 ? "tragend (Außenwand)" : "nicht tragend (Innenwand)";
+            _presetSpins[i].SetValueNoSignal(t);
+        }
+    }
+
+    /// <summary>Texts of the alignment choice: for a selected wall, for the wall tool, for the room tool.</summary>
+    private void FillWallAlign(string center, string left, string right, int selected)
+    {
+        _wallAlign.SetItemText(0, center);
+        _wallAlign.SetItemText(1, left);
+        _wallAlign.SetItemText(2, right);
+        _wallAlign.Select(selected);
+    }
+
+    private void OnWallAlignSelected(long index)
+    {
+        if (_updating) return;
+        var i = (int)index;
+        if (_context.SelectedWallId is { } wallId)
+            _context.Execute(new SetWallAlignCommand(_context.Project, _context.LevelId, [wallId], (WallAlign)i));
+        else if (_activeTool == ToolKind.Room)
+            _context.NewRectangleAlign = (RectangleAlign)i;
+        else
+            _context.NewWallAlign = (WallAlign)i;
+    }
+
+    private void OnOpeningFormatSelected(long index)
+    {
+        if (_updating) return;
+        var id = _openingFormat.GetItemId((int)index);
+        if (id < 0) return; // "Eigene Maße"
+        var gate = (_context.SelectedOpening?.Kind ?? _context.NewDoorKind) == OpeningKind.Gate;
+        var (w, h) = (gate ? GateFormats : DoorFormats)[id];
+        if (_context.SelectedOpeningId is not null) SetOpening(width: w, height: h);
+        else if (gate) (_context.NewGateWidth, _context.NewGateHeight) = (w, h);
+        else (_context.NewDoorWidth, _context.NewDoorHeight) = (w, h);
+        Refresh();
+    }
+
+    private void FillOpeningFormats(OpeningKind kind, int width, int height)
+    {
+        _openingFormat.Clear();
+        var formats = kind == OpeningKind.Gate ? GateFormats : DoorFormats;
+        var selected = -1;
+        for (var i = 0; i < formats.Length; i++)
+        {
+            var (w, h) = formats[i];
+            _openingFormat.AddItem($"{w / 10.0:0.#} × {h / 10.0:0.#} cm", i);
+            if (w == width && h == height) selected = i;
+        }
+        _openingFormat.AddItem("Eigene Maße", -1);
+        _openingFormat.Select(selected >= 0 ? selected : formats.Length);
     }
 
     private void OnLoadBearingToggled(bool on)
@@ -423,11 +550,15 @@ public partial class PropertiesPanel : PanelContainer
         _furnitureBox.Visible = false;
         _libraryBox.Visible = false;
         _toRoof.Visible = false;
-        _thicknessBox.Visible = true;
+        _thicknessBox.Visible = false;
         _thicknessLabel.Text = "Wanddicke für neue Wände";
         _thickness.Value = _context.WallThickness;
         _loadBearing.ButtonPressed = _context.NewWallLoadBearing;
         _stairWidth.Value = _context.StairWidth;
+        _openingKind.Visible = _openingFormatLabel.Visible = _openingFormat.Visible = false;
+        _doorButtons.Visible = false;
+        _zoneEdgeLabel.Visible = _zoneEdge.Visible = true;
+        _roofExtras.Visible = true;
 
         if (_context.SelectedWallId is { } wallId && level.FindWall(wallId) is { } wall)
         {
@@ -435,7 +566,9 @@ public partial class PropertiesPanel : PanelContainer
             var b = level.GetNode(wall.B).Position;
             _title.Text = "Wand";
             _info.Text = $"Länge: {Format.Metres((a - b).Length)}";
+            _thicknessBox.Visible = true;
             _thicknessLabel.Text = "Dicke";
+            FillWallAlign("Mittig auf der Achse", "Links der Achse (Pfeilrichtung)", "Rechts der Achse (Pfeilrichtung)", (int)wall.Align);
             _thickness.Value = wall.Thickness;
             _loadBearing.ButtonPressed = wall.LoadBearing;
             _toRoof.Visible = true;
@@ -454,14 +587,6 @@ public partial class PropertiesPanel : PanelContainer
             _info.Text = furniture.IsImported && !_models.Models.Contains(furniture.ModelFile!, StringComparer.OrdinalIgnoreCase)
                 ? $"⚠ Modell „{furniture.ModelFile}“ fehlt in der Möbel-Bibliothek – es wird als Kiste gezeigt."
                 : furniture.IsImported ? "Eigenes Modell" : FurnitureCatalog.Find(furniture.Type)?.Category ?? "";
-        }
-        else if (_showLibrary)
-        {
-            _title.Text = "Möbel";
-            _info.Text = "";
-            _libraryBox.Visible = true;
-            _thicknessBox.Visible = false;
-            if (_furnitureTool.Type is null) _library.DeselectAll();
         }
         else if (_context.SelectedRoof is { } roof)
         {
@@ -498,16 +623,8 @@ public partial class PropertiesPanel : PanelContainer
         }
         else if (_context.SelectedOpening is { } opening)
         {
-            _title.Text = opening.Kind switch { OpeningKind.Door => "Tür", OpeningKind.Window => "Fenster", _ => "Durchgang" };
-            _openingBox.Visible = true;
-            _thicknessBox.Visible = false;
-            var isWindow = opening.Kind == OpeningKind.Window;
-            _openingKind.Visible = !isWindow;
-            if (!isWindow) _openingKind.Select(_openingKind.GetItemIndex((int)opening.Kind));
-            _openingWidth.Value = opening.Width;
-            _openingHeight.Value = opening.Height;
-            _openingSillLabel.Visible = _openingSill.Visible = isWindow;
-            _openingSill.Value = opening.SillHeight;
+            _title.Text = OpeningName(opening.Kind);
+            ShowOpening(opening.Kind, opening.Width, opening.Height, opening.SillHeight);
             _doorButtons.Visible = opening.Kind == OpeningKind.Door;
             var hostWall = level.GetWall(opening.WallId);
             var range = OpeningPlacement.Range(level, hostWall, opening.Width);
@@ -539,6 +656,10 @@ public partial class PropertiesPanel : PanelContainer
             if (!_roomName.HasFocus()) _roomName.Text = room.Info?.Name ?? "";
             _info.Text = $"Fläche: {Format.SquareMetres(room.Area)}\nWände: {room.WallIds.Count}";
         }
+        else if (_activeTool != ToolKind.Select)
+        {
+            ShowToolSettings();
+        }
         else
         {
             var rooms = _context.Rooms;
@@ -555,9 +676,91 @@ public partial class PropertiesPanel : PanelContainer
         _updating = false;
     }
 
+    private static string OpeningName(OpeningKind kind) => kind switch
+    {
+        OpeningKind.Door => "Tür", OpeningKind.Window => "Fenster", OpeningKind.Gate => "Garagentor", _ => "Durchgang",
+    };
+
+    private void ShowOpening(OpeningKind kind, int width, int height, int sill)
+    {
+        _openingBox.Visible = true;
+        var isWindow = kind == OpeningKind.Window;
+        _openingKind.Visible = !isWindow;
+        if (!isWindow) _openingKind.Select(_openingKind.GetItemIndex((int)kind));
+        _openingFormatLabel.Visible = _openingFormat.Visible = kind is OpeningKind.Door or OpeningKind.Gate;
+        if (_openingFormat.Visible) FillOpeningFormats(kind, width, height);
+        _openingWidth.Value = width;
+        _openingHeight.Value = height;
+        _openingSillLabel.Visible = _openingSill.Visible = isWindow;
+        _openingSill.Value = sill;
+    }
+
+    /// <summary>Settings of the active tool for the next element it creates.</summary>
+    private void ShowToolSettings()
+    {
+        var c = _context;
+        _info.Text = "Einstellungen für neue Elemente";
+        switch (_activeTool)
+        {
+            case ToolKind.Wall or ToolKind.Room:
+                _title.Text = _activeTool == ToolKind.Wall ? "Neue Wände" : "Neuer Raum";
+                _thicknessBox.Visible = true;
+                _thicknessLabel.Text = "Wanddicke";
+                if (_activeTool == ToolKind.Wall)
+                    FillWallAlign("Mittig auf der Linie", "Links der Linie (in Zeichenrichtung)", "Rechts der Linie (in Zeichenrichtung)", (int)c.NewWallAlign);
+                else
+                    FillWallAlign("Wände mittig auf dem Rechteck", "Rechteck = Außenkante", "Rechteck = Innenkante", (int)c.NewRectangleAlign);
+                break;
+            case ToolKind.Door:
+                _title.Text = $"Neue {(c.NewDoorKind == OpeningKind.Gate ? "Garagentore" : c.NewDoorKind == OpeningKind.Passage ? "Durchgänge" : "Türen")}";
+                ShowOpening(c.NewDoorKind, c.NewDoorKind == OpeningKind.Gate ? c.NewGateWidth : c.NewDoorWidth,
+                    c.NewDoorKind == OpeningKind.Gate ? c.NewGateHeight : c.NewDoorHeight, 0);
+                break;
+            case ToolKind.Window:
+                _title.Text = "Neue Fenster";
+                ShowOpening(OpeningKind.Window, c.NewWindowWidth, c.NewWindowHeight, c.NewWindowSill);
+                break;
+            case ToolKind.Zone:
+                _title.Text = "Neue Bodenzonen";
+                _zoneBox.Visible = true;
+                _zoneHeight.Value = c.NewZoneHeight;
+                _zoneEdge.Select(_zoneEdge.GetItemIndex((int)c.NewZoneEdge));
+                break;
+            case ToolKind.Stair:
+                _title.Text = "Neue Treppen";
+                _stairBox.Visible = true;
+                _info.Text = $"Einstellungen für neue Treppen\nmax. Stufenhöhe {c.Project.Settings.MaxRiser} mm, Auftritt {c.Project.Settings.Tread} mm";
+                break;
+            case ToolKind.Roof:
+                _title.Text = "Neue Dächer";
+                _roofBox.Visible = true;
+                _roofKind.Select(_roofKind.GetItemIndex((int)c.NewRoofKind));
+                _roofPitchLabel.Visible = _roofPitch.Visible = c.NewRoofKind != RoofKind.Flat;
+                _roofPitch.Value = c.NewRoofPitch;
+                _roofExtras.Visible = false;
+                break;
+            case ToolKind.Furniture:
+                _title.Text = "Möbel";
+                _info.Text = "";
+                _libraryBox.Visible = true;
+                if (_furnitureTool.Type is null) _library.DeselectAll();
+                break;
+        }
+    }
+
     private void EditRoof(Func<Roof, Roof> change, string description)
     {
-        if (_updating || _context.SelectedRoofId is not { } id || _context.Level.FindRoof(id) is not { } roof) return;
+        if (_updating) return;
+        if (_context.SelectedRoofId is null)
+        {
+            // No roof selected: the roof tool's settings for new roofs.
+            var template = change(Roof.Create("", new Point2(0, 0), new Point2(1000, 1000), _context.NewRoofKind, _context.NewRoofPitch));
+            _context.NewRoofKind = template.Kind;
+            _context.NewRoofPitch = Math.Clamp(template.Pitch, Roof.MinPitch, Roof.MaxPitch);
+            Refresh();
+            return;
+        }
+        if (_context.SelectedRoofId is not { } id || _context.Level.FindRoof(id) is not { } roof) return;
         var changed = change(roof);
         if (!_context.Stack.Execute(new SetRoofCommand(_context.Project, _context.LevelId, changed, description)))
         {
@@ -587,15 +790,55 @@ public partial class PropertiesPanel : PanelContainer
 
     private void SetOpening(OpeningKind? kind = null, int? width = null, int? height = null, int? sill = null, bool? flip = null, bool? hingeAtB = null)
     {
-        if (_updating || _context.SelectedOpeningId is not { } id) return;
+        if (_updating) return;
+        if (_context.SelectedOpeningId is not { } id)
+        {
+            SetNewOpening(_activeTool == ToolKind.Window ? OpeningKind.Window : kind ?? _context.NewDoorKind, width, height, sill);
+            Refresh();
+            return;
+        }
         var ok = _context.Stack.Execute(new SetOpeningCommand(_context.Project, _context.LevelId, id, kind, width, height, sill, flip, hingeAtB));
-        if (!ok) Refresh(); // e.g. too wide for the wall: show the old values again
+        if (!ok)
+        {
+            Refresh(); // e.g. too wide for the wall: show the old values again
+            return;
+        }
+        // The last edited door/window is the template for the next one.
+        if (_context.SelectedOpening is { } o) SetNewOpening(o.Kind, o.Width, o.Height, o.SillHeight);
+    }
+
+    private void SetNewOpening(OpeningKind kind, int? width, int? height, int? sill)
+    {
+        var c = _context;
+        switch (kind)
+        {
+            case OpeningKind.Window:
+                c.NewWindowWidth = width ?? c.NewWindowWidth;
+                c.NewWindowHeight = height ?? c.NewWindowHeight;
+                c.NewWindowSill = sill ?? c.NewWindowSill;
+                break;
+            case OpeningKind.Gate:
+                c.NewDoorKind = kind;
+                c.NewGateWidth = width ?? c.NewGateWidth;
+                c.NewGateHeight = height ?? c.NewGateHeight;
+                break;
+            default:
+                c.NewDoorKind = kind;
+                c.NewDoorWidth = width ?? c.NewDoorWidth;
+                c.NewDoorHeight = height ?? c.NewDoorHeight;
+                break;
+        }
     }
 
     private void OnZoneEdgeSelected(long index)
     {
-        if (_updating || _context.SelectedZoneId is not { } id) return;
+        if (_updating) return;
         var style = (EdgeStyle)_zoneEdge.GetItemId((int)index);
+        if (_context.SelectedZoneId is not { } id)
+        {
+            _context.NewZoneEdge = style;
+            return;
+        }
         _context.Execute(new SetFloorZoneCommand(_context.Project, _context.LevelId, id, edgeStyle: style));
     }
 

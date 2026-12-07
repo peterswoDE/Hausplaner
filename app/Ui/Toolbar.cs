@@ -81,7 +81,11 @@ public partial class Toolbar : PanelContainer
         return menu;
     }
 
-    public void SetActiveTool(ToolKind tool) => _toolButtons[tool].SetPressedNoSignal(true);
+    public void SetActiveTool(ToolKind tool)
+    {
+        // SetPressedNoSignal bypasses the ButtonGroup, so release the other buttons explicitly.
+        foreach (var (kind, button) in _toolButtons) button.SetPressedNoSignal(kind == tool);
+    }
 
     public void SetViewMode(bool is3D)
     {

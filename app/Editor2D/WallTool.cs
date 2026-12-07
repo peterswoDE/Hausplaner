@@ -85,7 +85,8 @@ public sealed class WallTool(FloorPlanView view, EditorContext context) : ITool
     private void AddWallTo(Point2 p)
     {
         if (_start is not { } start || p == start) return;
-        context.Execute(new AddWallCommand(context.Project, context.LevelId, start, p, context.WallThickness, context.NewWallLoadBearing));
+        context.Execute(new AddWallCommand(context.Project, context.LevelId, start, p, context.WallThickness, context.NewWallLoadBearing,
+            context.NewWallAlign));
         if (p == _chainFirst) EndChain();
         else _start = p;
     }
@@ -99,7 +100,7 @@ public sealed class WallTool(FloorPlanView view, EditorContext context) : ITool
             var b = hover.Point.ToPointD();
             if (_lengthInput.Length > 0 && double.TryParse(_lengthInput, NumberStyles.Float, Format.German, out var m) && m > 0)
                 b = a + (b - a).Normalized() * (m * 1000);
-            var rect = FloorPlanView.WallRectangle(a, b, context.WallThickness);
+            var rect = FloorPlanView.WallRectangle(a, b, context.WallThickness, context.NewWallAlign);
             view.FillPolygon(rect, FloorPlanView.Accent with { A = 0.35f });
             view.OutlinePolygon(rect, FloorPlanView.Accent, 1.5f);
             var text = _lengthInput.Length > 0 ? $"{_lengthInput} m ⏎" : Format.Metres(PointD.Distance(a, b));

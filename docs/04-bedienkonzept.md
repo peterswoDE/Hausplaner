@@ -14,16 +14,30 @@ Tragende Wände sind dunkel, nicht tragende heller; umschaltbar im Panel („Tra
 
 | Taste | Werkzeug | Verhalten |
 |---|---|---|
-| V | Auswählen | Klick wählt Knoten/Öffnung/Wand/Möbel/Treppe/Dach/Zone/Raum (in dieser Reihenfolge); Ziehen verschiebt (Zonen im Raster); Entf löscht; Doppelklick in einen Raum (auch auf einer Zone) → Name bearbeiten |
+| V | Auswählen | Klick wählt Knoten/Öffnung/Wand/Möbel/Treppe/Dach/Zone/Raum (in dieser Reihenfolge); Ziehen verschiebt (Zonen im Raster; Wände nur parallel, quer zu sich selbst – Shift = frei); Entf löscht; Doppelklick in einen Raum (auch auf einer Zone) → Name bearbeiten |
 | W | Wand | Klick-Klick-Klick zeichnet eine Wandkette; Doppelklick oder Esc beendet; Klick auf Startpunkt schließt |
 | R | Raum | Rechteck aufziehen (oder zwei Ecken klicken) → vier Wände; schließt an bestehende Wände an |
-| D | Tür | Klick auf Wand setzt Tür (Standard 885 × 2010 mm); Vorschau unter dem Mauszeiger, rastet in der Wandmitte ein, Abstände zu den Wänden stehen dran; rot = passt nicht. Aufschlag zur Seite des Mauszeigers; Aufschlag/Anschlag im Panel umschaltbar, dort auch Tür ↔ Durchgang |
+| D | Tür | Klick auf Wand setzt Tür, Durchgang oder Garagentor (Art und Format im Panel, Standard 885 × 2010 mm; Tor 2500 × 2125 mm, Paneele auf der Seite des Mauszeigers); Vorschau unter dem Mauszeiger, rastet in der Wandmitte ein, Abstände zu den Wänden stehen dran; rot = passt nicht. Aufschlag zur Seite des Mauszeigers; Aufschlag/Anschlag im Panel umschaltbar, dort auch Tür ↔ Durchgang |
 | F | Fenster | Klick auf Wand setzt Fenster (Standard 1010 × 1260 mm, Brüstung 900 mm); Breite, Höhe, Brüstung im Panel. Ausgewählte Öffnungen lassen sich mit V entlang der Wand ziehen |
 | P | Podest/Bodenzone | Rechteck aufziehen oder Eckpunkte klicken (schließen: erster Punkt, Doppelklick oder Enter; Rücktaste nimmt den letzten Punkt zurück). Neue Zonen starten mit der zuletzt gewählten Höhe (anfangs +170 mm) und sind danach ausgewählt. Höhe per Mausrad über der ausgewählten Zone (±10 mm, mit Shift ±100 mm; eine Raddrehfolge = ein Rückgängig-Schritt) oder im Panel, dort auch Kante: Stufen / senkrechte Kante |
 | T | Treppe | Antritt klicken, Richtung mit der Maus; die Länge ergibt sich aus Stufenhöhe und Auftritt. Klick am Treppenende setzt eine gerade Treppe; Klick davor setzt dort ein Podest (markiert „Podest hier“, bis zu zwei: L, U), Enter fertig, Rücktaste nimmt das letzte Podest zurück. Im Grundriss mit Stufen, Lauflinie, Pfeil nach oben und „15 × 180 mm“ |
 | A | Dach | Rechteck über die Außenwände aufziehen (Fang wie beim Raum) oder Doppelklick → Dach über alle Wände des Geschosses. Form und Neigung wie beim zuletzt angelegten/bearbeiteten Dach (anfangs Satteldach 35°), danach ausgewählt. Die Wände auf der Traufe bekommen „Bis unters Dach“. Im Grundriss: Dachkante gestrichelt, First/Grate durchgezogen, „Satteldach 35°“ darüber, beim Pultdach ein Gefällepfeil. Mit V: an First/Grat (Flach-/Pultdach: Mitte) ziehen verschiebt, an der Dachkante ziehen ändert die Größe. Panel: Form, Neigung, Dachüberstand, Kniestock, „First drehen“, „Gefälle umkehren“; bei Wänden die Checkbox „Bis unters Dach“ |
 | M | Möbel | Rechts erscheint die Möbel-Bibliothek (Wohnen, Essen, Schlafen, Arbeiten, Küche, Bad, Eigene Modelle). Eintrag anklicken, dann im Grundriss klicken (mehrfach möglich) – oder Eintrag in den Grundriss ziehen. Nahe einer Wand dreht sich das Möbel mit dem Rücken zur Wand (Alt = frei), sonst Rasterfang. Q dreht die Vorschau um 90°. „Eigenes Modell importieren …“ kopiert eine `.glb` in die Möbel-Bibliothek. Mit V: Ziehen verschiebt (mit Wandfang), Q / Shift+Q dreht um 90°, Mausrad über dem ausgewählten Möbel dreht um 15° (Shift 1°, eine Raddrehfolge = ein Rückgängig-Schritt), Strg+D dupliziert. Panel: Breite, Tiefe, Höhe, Drehung, „90° drehen“, „Originalgröße“ |
 | L | Messen (später) | Abstand zwischen zwei Punkten anzeigen |
+
+## Einstellungen für neue Elemente
+
+Ist ein Werkzeug aktiv und nichts ausgewählt, zeigt das Panel rechts seine Einstellungen für das nächste Element
+(beim Werkzeugwechsel wird die Auswahl aufgehoben):
+- **Wand/Raum:** Wanddicke, drei Vorgabe-Schaltflächen (Standard 24 / 11,5 / 36,5 cm; mit ✎ anpassbar, gespeichert in
+  `%APPDATA%/Hausplaner/einstellungen.json` für alle Projekte; ab 17,5 cm gilt die Vorgabe als tragend), „Tragende
+  Wand“ und die Lage zur Linie: beim Wand-Werkzeug mittig / links / rechts der Zeichenlinie (in Zeichenrichtung), beim
+  Raum-Werkzeug „Wände mittig“, „Rechteck = Außenkante“ oder „Rechteck = Innenkante“. Bei einer ausgewählten Wand
+  zeigt ein Pfeil auf der (gestrichelten) Achse die Richtung, die Lage heißt dort links/rechts der Achse.
+- **Tür:** Art (Tür, Durchgang, Garagentor), Format (Rohbaumaße 63,5–113,5 × 201/213,5 cm, Tore 237,5 × 200 bis
+  500 × 212,5 cm) oder eigene Breite/Höhe.
+- **Fenster:** Breite, Höhe, Brüstung. **Podest:** Höhe und Kante. **Treppe:** Breite. **Dach:** Form und Neigung.
+- Wird eine ausgewählte Tür/ein Fenster/ein Dach geändert, gilt das auch als Vorgabe für das nächste.
 
 ## Rückmeldung beim Zeichnen
 

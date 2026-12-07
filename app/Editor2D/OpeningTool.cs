@@ -13,17 +13,24 @@ public sealed class OpeningTool(FloorPlanView view, EditorContext context, Openi
 {
     private Preview? _preview;
 
-    private string Name => kind == OpeningKind.Door ? "Tür" : "Fenster";
+    /// <summary>The door tool inserts doors, passages or gates (<see cref="EditorContext.NewDoorKind"/>).</summary>
+    private OpeningKind Kind => kind == OpeningKind.Window ? OpeningKind.Window : context.NewDoorKind;
+
+    private string Name => Kind switch { OpeningKind.Window => "Fenster", OpeningKind.Gate => "Tor", OpeningKind.Passage => "Durchgang", _ => "Tür" };
 
     public string Hint => _preview is { Valid: false }
         ? $"{Name}: passt hier nicht (zu nah an einer Ecke oder einer anderen Öffnung)"
-        : kind == OpeningKind.Door
-            ? "Tür: auf eine Wand klicken · Aufschlag zur Seite des Mauszeigers · Wandmitte rastet ein · Alt = mm-genau"
-            : "Fenster: auf eine Wand klicken · Wandmitte rastet ein · Alt = mm-genau";
+        : Kind switch
+        {
+            OpeningKind.Door => $"Tür {Width / 10.0:0.#} × {Height / 10.0:0.#} cm: auf eine Wand klicken · Aufschlag zur Seite des Mauszeigers · Wandmitte rastet ein · Alt = mm-genau · Format rechts im Panel",
+            OpeningKind.Gate => $"Tor {Width / 10.0:0.#} × {Height / 10.0:0.#} cm: auf eine Wand klicken · das Tor sitzt auf der Seite des Mauszeigers (innen) · Maße rechts im Panel",
+            OpeningKind.Passage => $"Durchgang {Width / 10.0:0.#} × {Height / 10.0:0.#} cm: auf eine Wand klicken · Maße rechts im Panel",
+            _ => $"Fenster {Width / 10.0:0.#} × {Height / 10.0:0.#} cm: auf eine Wand klicken · Wandmitte rastet ein · Alt = mm-genau · Maße rechts im Panel",
+        };
 
-    private int Width => kind == OpeningKind.Door ? Opening.DefaultDoorWidth : Opening.DefaultWindowWidth;
-    private int Height => kind == OpeningKind.Door ? Opening.DefaultDoorHeight : Opening.DefaultWindowHeight;
-    private int Sill => kind == OpeningKind.Door ? 0 : Opening.DefaultWindowSill;
+    private int Width => Kind switch { OpeningKind.Window => context.NewWindowWidth, OpeningKind.Gate => context.NewGateWidth, _ => context.NewDoorWidth };
+    private int Height => Kind switch { OpeningKind.Window => context.NewWindowHeight, OpeningKind.Gate => context.NewGateHeight, _ => context.NewDoorHeight };
+    private int Sill => Kind == OpeningKind.Window ? context.NewWindowSill : 0;
 
     public bool HandleInput(InputEvent @event)
     {
@@ -36,7 +43,7 @@ public sealed class OpeningTool(FloorPlanView view, EditorContext context, Openi
                 _preview = Compute(view.ToWorld(press.Position));
                 if (_preview is { Valid: true } p)
                 {
-                    var command = new AddOpeningCommand(context.Project, context.LevelId, p.Opening.WallId, kind, p.Opening.Offset,
+                    var command = new AddOpeningCommand(context.Project, context.LevelId, p.Opening.WallId, Kind, p.Opening.Offset,
                         Width, Height, Sill, p.Opening.Flip);
                     if (context.Stack.Execute(command)) context.Select(null, null, null, null, command.OpeningId);
                     _preview = Compute(view.ToWorld(press.Position));
@@ -59,11 +66,11 @@ public sealed class OpeningTool(FloorPlanView view, EditorContext context, Openi
 
         var a = level.GetNode(wall.A).Position.ToPointD();
         var b = level.GetNode(wall.B).Position.ToPointD();
-        var flip = PointD.Dot(cursor - a, (b - a).Normalized().Left) < 0;
+        var flip = PointD.Dot(cursor - a, (b - a).Normalized().Left) < wall.CenterOffset;
         var placed = OpeningPlacement.Place(level, wall.Id, desired, Width);
         var range = OpeningPlacement.Range(level, wall, Width);
         var offset = placed ?? (range is { } r ? Math.Clamp(desired, r.Min, r.Max) : (int)Math.Round(length / 2));
-        var opening = new Opening("", wall.Id, kind, offset, Width, Height, Sill, flip);
+        var opening = new Opening("", wall.Id, Kind, offset, Width, Height, Sill, flip);
         return new Preview(opening, placed is not null, range);
     }
 

@@ -48,13 +48,17 @@ IDs sind kurze Strings (`"w_8f3a"`), stabil über Speichern/Laden.
 ## WallNode, Wall
 
 - `WallNode { id, x, y }`
-- `Wall { id, a, b, thickness, height?, loadBearing }`, `a`/`b` sind Knoten-IDs, `height` null = Level-Standard.
+- `Wall { id, a, b, thickness, height?, loadBearing, toRoof, align? }`, `a`/`b` sind Knoten-IDs, `height` null = Level-Standard.
   `loadBearing` (ab M6, fehlt = `false`): tragende Wand, wird dunkler gezeichnet und in neue Geschosse übernommen.
   `toRoof` („Bis unters Dach“, fehlt = `false`): unter einem Dach des Geschosses folgt die Wandoberkante der
   Dachunterseite (Giebel, Kniestock, hohe Pultseite). Wird beim Anlegen eines Dachs für die Traufwände gesetzt
   (ADR 0003).
-  Neue Wände sind standardmäßig tragend; die Vorgabe „11,5 cm innen“ schaltet das für neue Wände ab.
-- Die Wandachse liegt mittig. Wandkörper werden an Knoten verschnitten (Gehrung bei 2 Wänden; ab 3 Wänden füllt ein
+  Neue Wände sind standardmäßig tragend; Dicken-Vorgaben unter 17,5 cm schalten das für neue Wände ab.
+  `align` (fehlt = `center`): Lage des Wandkörpers zur Achse (Linie zwischen den Knoten), gesehen von `a` nach `b`:
+  `center` mittig, `left` ganz links, `right` ganz rechts der Achse. Bei `left`/`right` ist die Achse eine Wandkante;
+  eine dickere Wand wächst nur zur anderen Seite, die Kante bleibt bündig (z. B. Außenmaß beim Raum-Werkzeug).
+  Beim Zusammenführen kollinearer Wände muss die Lage (in gemeinsamer Richtung) übereinstimmen.
+- Die Wandachse liegt standardmäßig mittig. Wandkörper werden an Knoten verschnitten (Gehrung bei 2 Wänden; ab 3 Wänden füllt ein
   Knotenpolygon den Stoß, siehe `Geometry/WallOutlines`).
 - Invarianten: keine zwei Knoten an derselben Position, keine Wand der Länge 0, Wände kreuzen sich nur an Knoten
   (Kreuzungen werden beim Einfügen aufgelöst, indem beide Wände geteilt werden).
@@ -64,13 +68,15 @@ IDs sind kurze Strings (`"w_8f3a"`), stabil über Speichern/Laden.
 
 ## Opening (Tür/Fenster)
 
-`Opening { id, wallId, kind (door|window|passage), offset, width, height, sillHeight, flip, hingeAtB }`
+`Opening { id, wallId, kind (door|window|passage|gate), offset, width, height, sillHeight, flip, hingeAtB }`
 - `offset` = Abstand der Öffnungsmitte vom Knoten `a` entlang der Achse.
 - `sillHeight` = Unterkante über Geschossboden (Tür 0, Fenster Standard 900). Standardmaße: Tür 885 × 2010,
-  Fenster 1010 × 1260.
+  Fenster 1010 × 1260, Garagentor (`gate`, Sektionaltor) 2500 × 2125.
+- Die Öffnung sitzt mittig im Wandkörper (bei `align` ≠ `center` also neben der Achse).
 - `flip`: Tür schlägt nach rechts der Wandrichtung a→b auf (sonst links). `hingeAtB`: Band (Scharnier) an der
   Laibung Richtung `b` (sonst Richtung `a`). `hingeAtB` kam in M5 dazu; fehlt es in einer Datei, gilt `false`
-  (rein additive Erweiterung, daher kein neues `formatVersion`).
+  (rein additive Erweiterung, daher kein neues `formatVersion`). Beim Tor gibt `flip` die Seite an, auf der die
+  Torpaneele sitzen (innen).
 - Wird eine Wand geteilt, wandert die Öffnung in das Teilstück, in dem ihre Mitte liegt. Werden doppelte Wände
   zusammengelegt, wandert sie auf die bleibende (bei umgekehrter Richtung mit gespiegeltem `offset`/`flip`/`hingeAtB`).
   Mit der Wand wird auch die Öffnung gelöscht; wird die Wand kürzer, wird `offset` auf die Wand geklemmt.

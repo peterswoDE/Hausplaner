@@ -56,7 +56,7 @@ public partial class Main : Control
 
         var furnitureTool = new FurnitureTool(_view, _context, library);
         _panel = new PropertiesPanel();
-        _panel.Init(_context, library, furnitureTool);
+        _panel.Init(_context, library, furnitureTool, AppSettings.Load());
         columns.AddChild(_panel);
 
         var statusBar = new PanelContainer();
@@ -153,7 +153,9 @@ public partial class Main : Control
         _activeTool = tool;
         _view.Tool = _tools[tool];
         _toolbar.SetActiveTool(tool);
-        _panel.ShowLibrary = tool == ToolKind.Furniture;
+        // A new tool starts without selection, so the panel shows its settings for new elements.
+        if (tool != ToolKind.Select) _context.ClearSelection();
+        _panel.ActiveTool = tool;
         _view.QueueRedraw();
         UpdateStatus();
     }

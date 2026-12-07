@@ -21,6 +21,7 @@ public static class Materials
         ["ground"] = ("c5ccbb", 1.0f),
         [MaterialKeys.Frame] = ("fbfbf8", 0.45f),    // white frames
         [MaterialKeys.DoorLeaf] = ("ece6da", 0.55f),
+        [MaterialKeys.Gate] = ("d9dcdf", 0.4f),     // light grey steel sectional door
         [MaterialKeys.Glass] = ("bcd6e4", 0.05f),
         [MaterialKeys.Slab] = ("e9e7e2", 0.9f),
         [MaterialKeys.Stair] = ("c49a63", 0.6f),   // oak

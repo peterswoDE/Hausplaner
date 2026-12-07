@@ -11,17 +11,17 @@ in `05-roadmap.md`.
       wenn die einmündende Wand wieder gelöscht wird. Erwartet: die beiden Teilstücke werden wieder eine Wand.
 - [x] **Außenwände ins nächste Geschoss:** Beim Anlegen eines Geschosses werden die Außenwände nicht wie geplant
       übernommen.
-- [ ] **Wände verschiedener Dicke:** Treffen Wände mit unterschiedlicher Dicke aufeinander, rasten sie nur an der
+- [x] **Wände verschiedener Dicke:** Treffen Wände mit unterschiedlicher Dicke aufeinander, rasten sie nur an der
       Achse (Mitte) ein; die Außenkanten haben einen Versatz. Erwartet: bündige Außenkante möglich.
 
 ## Bedienung
 
-- [ ] **Wandstärken-Vorgaben einstellbar:** dickere Wände planen können, eigene Standardwerte festlegen,
+- [x] **Wandstärken-Vorgaben einstellbar:** dickere Wände planen können, eigene Standardwerte festlegen,
       eine dritte Vorgabe-Schaltfläche (z. B. 36,5 cm).
-- [ ] **Einstellungen vor dem Setzen:** Bei aktivem Werkzeug (Tür, Fenster, Treppe, Podest …) die Maße für neue
+- [x] **Einstellungen vor dem Setzen:** Bei aktivem Werkzeug (Tür, Fenster, Treppe, Podest …) die Maße für neue
       Elemente im Panel einstellen können (z. B. Türformat), bevor man klickt.
 - [ ] **Wände fixieren:** Wände als „fix“ markieren, damit sie nicht versehentlich verschoben werden.
-- [ ] **Wände in Achsrichtung verschieben:** Wand nur senkrecht zu sich selbst (bzw. nur in X oder Y) verschieben,
+- [x] **Wände in Achsrichtung verschieben:** Wand nur senkrecht zu sich selbst (bzw. nur in X oder Y) verschieben,
       ohne dass sie verkippt.
 - [ ] **Winkel zwischen Wänden einstellen:** Winkel einer Wand zur Nachbarwand im Panel eingeben.
 - [ ] **Starre Linie:** Werkzeug, um zwei getrennte Wände auf eine gemeinsame Flucht zu bringen (keine
@@ -30,7 +30,7 @@ in `05-roadmap.md`.
 ## Neue Funktionen
 
 - [ ] **Mess-Werkzeug (L):** Abstand zwischen zwei Punkten anzeigen (mit Fang).
-- [ ] **Tore:** Garagentore (Sektionaltor, breite Öffnung) als Öffnungsart.
+- [x] **Tore:** Garagentore (Sektionaltor, breite Öffnung) als Öffnungsart.
 - [ ] **Keller:** Geschoss unterhalb des Erdgeschosses anlegen (Elevation < 0, im Gelände).
 - [ ] **Freitragende Treppen:** Treppen ohne Unterbau (Stufen an der Wand / schwebend), damit man mehrere
       übereinander bauen kann.

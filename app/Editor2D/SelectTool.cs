@@ -31,6 +31,8 @@ public sealed class SelectTool(FloorPlanView view, EditorContext context) : IToo
     public string Hint =>
         context.SelectedZoneId is not null
             ? "Bodenzone: Mausrad ändert die Höhe (±1 cm, Shift ±10 cm) · Ziehen verschiebt · Entf löscht"
+            : context.SelectedWallId is not null
+            ? "Wand: Ziehen verschiebt sie parallel (quer zur Wand) · Shift = frei verschieben · Lage zur Achse, Dicke usw. im Panel · Entf löscht"
             : context.SelectedFurnitureId is not null
             ? "Möbel: Ziehen verschiebt (an Wänden mit dem Rücken zur Wand, Alt = frei) · Q dreht um 90° · Mausrad dreht in 15°-Schritten · Strg+D dupliziert · Entf löscht"
             : context.SelectedRoofId is not null
@@ -153,7 +155,19 @@ public sealed class SelectTool(FloorPlanView view, EditorContext context) : IToo
         }
 
         Point2 delta;
-        if (drag.IsWall)
+        if (drag.IsWall && drag.NodeIds.Length == 2 && !Input.IsKeyPressed(Key.Shift))
+        {
+            // A wall moves across itself only (parallel shift), in grid steps; Shift moves it freely.
+            var grid = FloorPlanView.FineMode ? 10 : 100;
+            var d = view.ToWorld(screen) - view.ToWorld(drag.PressScreen);
+            var a = context.Level.GetNode(drag.NodeIds[0]).Position.ToPointD();
+            var b = context.Level.GetNode(drag.NodeIds[1]).Position.ToPointD();
+            var normal = (b - a).Normalized().Left;
+            var across = Math.Round(PointD.Dot(d, normal) / grid) * grid;
+            delta = new Point2((int)Math.Round(normal.X * across), (int)Math.Round(normal.Y * across));
+            _dragSnap = null;
+        }
+        else if (drag.IsWall)
         {
             var grid = FloorPlanView.FineMode ? 10 : 100;
             var d = view.ToWorld(screen) - view.ToWorld(drag.PressScreen);
@@ -321,6 +335,16 @@ public sealed class SelectTool(FloorPlanView view, EditorContext context) : IToo
             var a = context.Level.GetNode(wall.A).Position.ToPointD();
             var b = context.Level.GetNode(wall.B).Position.ToPointD();
             view.DrawLabel(view.ToScreen((a + b) * 0.5) + new Vector2(0, -22), Format.Metres(PointD.Distance(a, b)), FloorPlanView.Accent);
+            // Axis (the line between the nodes) with its direction, so „links/rechts der Achse“ in the panel is visible.
+            view.DrawDashedLine(view.ToScreen(a), view.ToScreen(b), Colors.White, 1.5f, 6);
+            var (sa, sb) = (view.ToScreen(a), view.ToScreen(b));
+            if (sa.DistanceTo(sb) > 40)
+            {
+                var mid = (sa + sb) / 2;
+                var dir = (sb - sa).Normalized();
+                var side = new Vector2(-dir.Y, dir.X);
+                view.DrawColoredPolygon([mid + dir * 9, mid - dir * 5 + side * 6, mid - dir * 5 - side * 6], Colors.White);
+            }
         }
 
         foreach (var node in context.Level.Nodes)

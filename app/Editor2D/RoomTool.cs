@@ -58,7 +58,8 @@ public sealed class RoomTool(FloorPlanView view, EditorContext context) : ITool
     private void Finish(Point2 p)
     {
         if (_corner is { } c && c.X != p.X && c.Y != p.Y)
-            context.Execute(new AddRectangleCommand(context.Project, context.LevelId, c, p, context.WallThickness, context.NewWallLoadBearing));
+            context.Execute(new AddRectangleCommand(context.Project, context.LevelId, c, p, context.WallThickness, context.NewWallLoadBearing,
+                context.NewRectangleAlign));
         _corner = null;
         _dragging = false;
     }
@@ -72,9 +73,17 @@ public sealed class RoomTool(FloorPlanView view, EditorContext context) : ITool
             var b = new PointD(hover.Point.X, c.Y);
             var d = hover.Point.ToPointD();
             var e = new PointD(c.X, hover.Point.Y);
+            // a → b → d → e is counter-clockwise when the signed area is positive: the inside is then to the left.
+            var ccw = (b.X - a.X) * (d.Y - a.Y) - (b.Y - a.Y) * (d.X - a.X) > 0;
+            var align = context.NewRectangleAlign switch
+            {
+                RectangleAlign.Inside => ccw ? Core.Model.WallAlign.Left : Core.Model.WallAlign.Right,
+                RectangleAlign.Outside => ccw ? Core.Model.WallAlign.Right : Core.Model.WallAlign.Left,
+                _ => Core.Model.WallAlign.Center,
+            };
             foreach (var (from, to) in new[] { (a, b), (b, d), (d, e), (e, a) })
             {
-                var rect = FloorPlanView.WallRectangle(from, to, context.WallThickness);
+                var rect = FloorPlanView.WallRectangle(from, to, context.WallThickness, align);
                 view.FillPolygon(rect, FloorPlanView.Accent with { A = 0.35f });
             }
             var width = Math.Abs(hover.Point.X - c.X);

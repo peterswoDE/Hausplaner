@@ -509,6 +509,16 @@ public partial class FloorPlanView : Control
                 DrawArc(hinge, hinge.DistanceTo(tip), a0, a0 + delta, 24, line with { A = 0.7f }, Px, true);
                 break;
             }
+            case OpeningKind.Gate:
+            {
+                // Garage door: closed panel line on its side, dashed overhead track into the room.
+                var side = o.Flip ? -1 : 1;
+                DrawLine(ToScreen(f.At(-h, side * (t + 20))), ToScreen(f.At(h, side * (t + 20))), line, 2.5f * Px, true);
+                var depth = side * (t + Math.Min(o.Height, 2500));
+                DrawDashedLine(ToScreen(f.At(-h, side * t)), ToScreen(f.At(-h, depth)), line with { A = 0.5f }, Px, 6 * Px);
+                DrawDashedLine(ToScreen(f.At(h, side * t)), ToScreen(f.At(h, depth)), line with { A = 0.5f }, Px, 6 * Px);
+                break;
+            }
             default:
                 DrawDashedLine(ToScreen(f.At(-h, 0)), ToScreen(f.At(h, 0)), line with { A = 0.6f }, Px, 5 * Px);
                 break;
@@ -570,9 +580,11 @@ public partial class FloorPlanView : Control
     }
 
     /// <summary>Simple rectangular footprint of a wall from a to b (used for previews).</summary>
-    public static PointD[] WallRectangle(PointD a, PointD b, double thickness)
+    public static PointD[] WallRectangle(PointD a, PointD b, double thickness, WallAlign align = WallAlign.Center)
     {
-        var n = (b - a).Normalized().Left * (thickness / 2);
-        return [a - n, b - n, b + n, a + n];
+        var wall = new Wall("", "", "", (int)thickness, Align: align);
+        var left = (b - a).Normalized().Left;
+        var (l, r) = (left * wall.LeftExtent, left * -wall.RightExtent);
+        return [a + r, b + r, b + l, a + l];
     }
 }

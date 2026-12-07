@@ -90,7 +90,7 @@ public sealed class ZoneTool(FloorPlanView view, EditorContext context) : ITool
     {
         _points.Clear();
         _dragging = _pressed = false;
-        var command = new AddFloorZoneCommand(context.Project, context.LevelId, polygon, context.NewZoneHeight);
+        var command = new AddFloorZoneCommand(context.Project, context.LevelId, polygon, context.NewZoneHeight, context.NewZoneEdge);
         if (context.Stack.Execute(command)) context.Select(null, null, null, command.ZoneId);
     }
 
