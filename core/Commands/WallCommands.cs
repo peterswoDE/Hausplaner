@@ -202,3 +202,75 @@ public sealed class SetWallLoadBearingCommand(Project project, string levelId, I
         return true;
     }
 }
+
+/// <summary>
+/// Turns a wall around one of its nodes (<paramref name="pivotNodeId"/>) so it points in
+/// <paramref name="directionDegrees"/> (0° = +X, counter-clockwise); its length stays, walls at the moved node follow.
+/// </summary>
+public sealed class SetWallDirectionCommand(Project project, string levelId, string wallId, string pivotNodeId, double directionDegrees)
+    : LevelEditCommand(project, levelId)
+{
+    public override string Description => "Wandwinkel ändern";
+
+    protected override bool Apply(Level level)
+    {
+        if (level.FindWall(wallId) is not { } wall || !wall.Touches(pivotNodeId)) return false;
+        var pivot = level.GetNode(pivotNodeId).Position;
+        var moving = wall.Other(pivotNodeId);
+        var length = (level.GetNode(moving).Position - pivot).Length;
+        var rad = directionDegrees * Math.PI / 180;
+        var target = new Point2(pivot.X + (int)Math.Round(length * Math.Cos(rad)), pivot.Y + (int)Math.Round(length * Math.Sin(rad)));
+        return MoveNodeTo(level, moving, target);
+    }
+
+    /// <summary>Moves one node like <see cref="MoveNodesCommand"/> (fixed walls refuse, the length must not become 0).</summary>
+    internal static bool MoveNodeTo(Level level, string nodeId, Point2 target)
+    {
+        var node = level.GetNode(nodeId);
+        if (node.Position == target) return false;
+        if (level.WallList.Exists(w => w.Locked && w.Touches(nodeId))) return false;
+        var i = level.NodeList.IndexOf(node);
+        level.NodeList[i] = node with { X = target.X, Y = target.Y };
+        return !level.WallList.Exists(w => level.GetNode(w.A).Position == level.GetNode(w.B).Position);
+    }
+
+    /// <summary>Direction of a wall leaving <paramref name="fromNodeId"/>, in degrees 0–360 (0° = +X, counter-clockwise).</summary>
+    public static double Direction(Level level, Wall wall, string fromNodeId)
+    {
+        var a = level.GetNode(fromNodeId).Position;
+        var b = level.GetNode(wall.Other(fromNodeId)).Position;
+        var deg = Math.Atan2(b.Y - a.Y, b.X - a.X) * 180 / Math.PI;
+        return deg < 0 ? deg + 360 : deg;
+    }
+}
+
+/// <summary>
+/// „Fluchten“: moves both nodes of a wall perpendicularly onto the axis line of a reference wall, so both walls lie on
+/// one straight line (removes small offsets and kinks). Walls at the moved nodes follow.
+/// </summary>
+public sealed class AlignWallToCommand(Project project, string levelId, string referenceWallId, string wallId)
+    : LevelEditCommand(project, levelId)
+{
+    public override string Description => "Wand fluchten";
+
+    protected override bool Apply(Level level)
+    {
+        if (referenceWallId == wallId || level.FindWall(referenceWallId) is not { } reference || level.FindWall(wallId) is not { } wall)
+            return false;
+        var a = level.GetNode(reference.A).Position.ToPointD();
+        var b = level.GetNode(reference.B).Position.ToPointD();
+        var moved = false;
+        foreach (var nodeId in new[] { wall.A, wall.B })
+        {
+            if (reference.Touches(nodeId)) continue;
+            var p = level.GetNode(nodeId).Position.ToPointD();
+            var t = SegmentMath.ProjectParameter(p, a, b);
+            var q = a + (b - a) * t;
+            var target = new Point2((int)Math.Round(q.X), (int)Math.Round(q.Y));
+            if (target == level.GetNode(nodeId).Position) continue;
+            if (!SetWallDirectionCommand.MoveNodeTo(level, nodeId, target)) return false;
+            moved = true;
+        }
+        return moved;
+    }
+}
