@@ -78,6 +78,7 @@ public partial class Main : Control
         _tools[ToolKind.Door] = new OpeningTool(_view, _context, OpeningKind.Door);
         _tools[ToolKind.Window] = new OpeningTool(_view, _context, OpeningKind.Window);
         _tools[ToolKind.Stair] = new StairTool(_view, _context);
+        _tools[ToolKind.Roof] = new RoofTool(_view, _context);
 
         _toolbar.ToolRequested += SetTool;
         _toolbar.UndoRequested += () => _context.Stack.Undo();
@@ -231,6 +232,9 @@ public partial class Main : Control
                 break;
             case Key.T when !key.CtrlPressed && !key.Echo:
                 SetTool(ToolKind.Stair);
+                break;
+            case Key.A when !key.CtrlPressed && !key.Echo:
+                SetTool(ToolKind.Roof);
                 break;
             case Key.Pageup or Key.Pagedown when !key.Echo:
                 SwitchLevel(key.Keycode == Key.Pageup ? 1 : -1);

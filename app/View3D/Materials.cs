@@ -23,6 +23,9 @@ public static class Materials
         [MaterialKeys.Glass] = ("bcd6e4", 0.05f),
         [MaterialKeys.Slab] = ("e9e7e2", 0.9f),
         [MaterialKeys.Stair] = ("c49a63", 0.6f),   // oak
+        [MaterialKeys.Roof] = ("a4533c", 0.8f),    // clay tiles
+        [MaterialKeys.RoofFlat] = ("8f8d88", 0.95f), // gravel
+        [MaterialKeys.RoofUnder] = ("dcc7a1", 0.7f), // wooden boarding
     };
 
     public static Material Get(string key)

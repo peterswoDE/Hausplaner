@@ -148,6 +148,9 @@ public partial class Exporter : Node
         var points = _context.Outlines.Walls.Values.Concat(_context.Outlines.Hubs.Values).SelectMany(p => p)
             .Concat(_context.Stairs.SelectMany(s => s.Footprint).SelectMany(p => p))
             .Concat(_context.FloorHoles.SelectMany(p => p))
+            .Concat(_context.Roofs.SelectMany(r => r.Outline))
+            // Room for the roof label above the roof edge.
+            .Concat(_context.Roofs.Select(r => r.Outline[2] + new PointD(0, 600)))
             .ToList();
         if (points.Count == 0) throw new InvalidOperationException("Auf diesem Geschoss gibt es noch keine Wände.");
         const double pad = 100;

@@ -19,7 +19,9 @@ Project
      ├─ openings[]           Türen/Fenster in Wänden
      ├─ floorZones[]         Bodenbereiche mit Höhenversatz (Podest, Stufe, Senke)
      ├─ roomInfos[]          Metadaten zu (abgeleiteten) Räumen
-     └─ (später) stairs[], furniture[]
+     ├─ stairs[]             Treppen ins Geschoss darüber (M6)
+     ├─ roofs[]              Dächer über Rechtecken (Dach-Werkzeug)
+     └─ (später) furniture[]
 ```
 
 IDs sind kurze Strings (`"w_8f3a"`), stabil über Speichern/Laden.
@@ -33,6 +35,7 @@ IDs sind kurze Strings (`"w_8f3a"`), stabil über Speichern/Laden.
 | wallHeight | int mm | Standard-Wandhöhe (2500) |
 | slabThickness | int mm | Deckenstärke zum nächsten Geschoss (200) |
 | stairs[] | Stair | Treppen, die von diesem Geschoss ins nächste darüber führen (ab M6, optional) |
+| roofs[] | Roof | Dächer auf diesem Geschoss (optional) |
 
 - Die Liste `levels[]` ist von unten nach oben sortiert. Geschosse **stapeln sich** (M6): Ändert ein Command
   Wandhöhe oder Deckenstärke, werden alle darüberliegenden neu gesetzt:
@@ -46,6 +49,9 @@ IDs sind kurze Strings (`"w_8f3a"`), stabil über Speichern/Laden.
 - `WallNode { id, x, y }`
 - `Wall { id, a, b, thickness, height?, loadBearing }`, `a`/`b` sind Knoten-IDs, `height` null = Level-Standard.
   `loadBearing` (ab M6, fehlt = `false`): tragende Wand, wird dunkler gezeichnet und in neue Geschosse übernommen.
+  `toRoof` („Bis unters Dach“, fehlt = `false`): unter einem Dach des Geschosses folgt die Wandoberkante der
+  Dachunterseite (Giebel, Kniestock, hohe Pultseite). Wird beim Anlegen eines Dachs für die Traufwände gesetzt
+  (ADR 0003).
   Neue Wände sind standardmäßig tragend; die Vorgabe „11,5 cm innen“ schaltet das für neue Wände ab.
 - Die Wandachse liegt mittig. Wandkörper werden an Knoten verschnitten (Gehrung bei 2 Wänden; ab 3 Wänden füllt ein
   Knotenpolygon den Stoß, siehe `Geometry/WallOutlines`).
@@ -138,6 +144,23 @@ darüber und überwindet `wallHeight + slabThickness` des unteren Geschosses.
   („Treppe zu kurz“). Das Werkzeug wählt die Länge des letzten Laufs so, dass sie passt.
 - Der Treppengrundriss schneidet die Decke des unteren Geschosses und den Fußboden des oberen aus
   (Deckenöffnung; vereinfachend über die ganze Treppe).
+
+## Roofs (Dächer)
+
+`Roof { id, min: {x,y}, max: {x,y}, kind, pitch, ridgeAlongY, overhang, flip, kneeWall }`, gespeichert im Geschoss,
+auf dessen Wänden es liegt.
+- `min`/`max` = Traufrechteck, meist auf den Achsen der Außenwände (achsparallel, mindestens 1 × 1 m).
+- `kind`: `gable` (Satteldach), `hip` (Walmdach), `shed` (Pultdach), `flat` (Flachdach).
+- `pitch` 5–70° (Flachdach: ignoriert). `ridgeAlongY`: Satteldach-First parallel zur Y-Achse (sonst X; beim Anlegen
+  entlang der längeren Seite); Pultdach: Gefälle entlang X (sonst Y), `flip` = tiefe Seite bei der größeren Koordinate.
+- `overhang` 0–2000 mm (Standard 500) auf allen Seiten; `kneeWall` (Kniestock) hebt die Traufe über die Wandoberkante.
+- Abgeleitet (`Geometry/RoofLayout`): Dachunterseite an der Traufe = `wallHeight + kneeWall`, steigt mit `tan(pitch)`
+  nach innen; die Höhe an einem Punkt ist das Minimum der Dachflächen (Walmdach: Trapeze und Dreiecke, beim Quadrat
+  eine Pyramide). Dachdicke 250 mm senkrecht zur Fläche, Flachdach 300 mm.
+- Wände mit `toRoof` unter dem Dach: Oberkante = Dachunterseite (auch unterhalb der Wandhöhe, z. B. die Außenseite
+  einer Traufwand); außerhalb des Dachs gilt die normale Wandhöhe.
+- Vereinfachungen: nur Rechtecke (L-Häuser bekommen zwei Dächer, Verschneidungen werden nicht berechnet), keine Gauben,
+  keine Dachfenster, keine Decke unter dem Dach.
 
 ## Dateiformat
 

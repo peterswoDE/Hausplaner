@@ -29,6 +29,15 @@ public partial class PropertiesPanel : PanelContainer
     private SpinBox _openingSill = null!;
     private HBoxContainer _doorButtons = null!;
     private CheckBox _loadBearing = null!;
+    private CheckBox _toRoof = null!;
+    private VBoxContainer _roofBox = null!;
+    private OptionButton _roofKind = null!;
+    private Label _roofPitchLabel = null!;
+    private SpinBox _roofPitch = null!;
+    private SpinBox _roofOverhang = null!;
+    private SpinBox _roofKneeWall = null!;
+    private Button _roofTurn = null!;
+    private Button _roofFlip = null!;
     private VBoxContainer _stairBox = null!;
     private SpinBox _stairWidth = null!;
     private VBoxContainer _levelBox = null!;
@@ -126,6 +135,47 @@ public partial class PropertiesPanel : PanelContainer
         };
         _loadBearing.Toggled += OnLoadBearingToggled;
         _thicknessBox.AddChild(_loadBearing);
+        _toRoof = new CheckBox
+        {
+            Text = "Bis unters Dach", FocusMode = FocusModeEnum.None,
+            TooltipText = "Unter einem Dach reicht die Wand bis zur Dachunterseite (Giebel, Kniestock, hohe Seite eines Pultdachs).",
+        };
+        _toRoof.Toggled += on =>
+        {
+            if (!_updating && _context.SelectedWallId is { } id)
+                _context.Execute(new SetWallToRoofCommand(_context.Project, _context.LevelId, [id], on));
+        };
+        _thicknessBox.AddChild(_toRoof);
+
+        _roofBox = new VBoxContainer();
+        box.AddChild(_roofBox);
+        _roofBox.AddChild(new Label { Text = "Form" });
+        _roofKind = new OptionButton();
+        foreach (var kind in new[] { RoofKind.Gable, RoofKind.Hip, RoofKind.Shed, RoofKind.Flat })
+            _roofKind.AddItem(Roof.KindName(kind), (int)kind);
+        _roofKind.ItemSelected += i => EditRoof(r => r with { Kind = (RoofKind)_roofKind.GetItemId((int)i) }, "Dachform ändern");
+        _roofBox.AddChild(_roofKind);
+        _roofPitchLabel = new Label { Text = "Neigung" };
+        _roofBox.AddChild(_roofPitchLabel);
+        _roofPitch = new SpinBox { MinValue = Roof.MinPitch, MaxValue = Roof.MaxPitch, Step = 1, Suffix = "°" };
+        _roofPitch.ValueChanged += v => EditRoof(r => r with { Pitch = (int)Math.Round(v) }, "Dachneigung ändern");
+        _roofBox.AddChild(_roofPitch);
+        _roofBox.AddChild(new Label { Text = "Dachüberstand" });
+        _roofOverhang = new SpinBox { MinValue = 0, MaxValue = Roof.MaxOverhang, Step = 50, Suffix = "mm" };
+        _roofOverhang.ValueChanged += v => EditRoof(r => r with { Overhang = (int)Math.Round(v) }, "Dachüberstand ändern");
+        _roofBox.AddChild(_roofOverhang);
+        _roofBox.AddChild(new Label { Text = "Kniestock (Traufe über Wandoberkante)" });
+        _roofKneeWall = new SpinBox { MinValue = 0, MaxValue = Roof.MaxKneeWall, Step = 50, Suffix = "mm" };
+        _roofKneeWall.ValueChanged += v => EditRoof(r => r with { KneeWall = (int)Math.Round(v) }, "Kniestock ändern");
+        _roofBox.AddChild(_roofKneeWall);
+        var roofButtons = new HBoxContainer();
+        _roofBox.AddChild(roofButtons);
+        _roofTurn = new Button { Text = "First drehen", FocusMode = FocusModeEnum.None, SizeFlagsHorizontal = SizeFlags.ExpandFill };
+        _roofTurn.Pressed += () => EditRoof(r => r with { RidgeAlongY = !r.RidgeAlongY }, "First drehen");
+        _roofFlip = new Button { Text = "Gefälle umkehren", FocusMode = FocusModeEnum.None, SizeFlagsHorizontal = SizeFlags.ExpandFill };
+        _roofFlip.Pressed += () => EditRoof(r => r with { Flip = !r.Flip }, "Pultdach umkehren");
+        roofButtons.AddChild(_roofTurn);
+        roofButtons.AddChild(_roofFlip);
 
         _stairBox = new VBoxContainer();
         box.AddChild(_stairBox);
@@ -218,6 +268,8 @@ public partial class PropertiesPanel : PanelContainer
         _openingBox.Visible = false;
         _stairBox.Visible = false;
         _levelBox.Visible = false;
+        _roofBox.Visible = false;
+        _toRoof.Visible = false;
         _thicknessBox.Visible = true;
         _thicknessLabel.Text = "Wanddicke für neue Wände";
         _thickness.Value = _context.WallThickness;
@@ -233,6 +285,27 @@ public partial class PropertiesPanel : PanelContainer
             _thicknessLabel.Text = "Dicke";
             _thickness.Value = wall.Thickness;
             _loadBearing.ButtonPressed = wall.LoadBearing;
+            _toRoof.Visible = true;
+            _toRoof.ButtonPressed = wall.ToRoof;
+            if (wall.ToRoof && _context.Roofs.Count == 0) _info.Text += "\nBis unters Dach wirkt erst unter einem Dach (Werkzeug A).";
+        }
+        else if (_context.SelectedRoof is { } roof)
+        {
+            var r = roof.Roof;
+            _title.Text = Roof.KindName(r.Kind);
+            _roofBox.Visible = true;
+            _thicknessBox.Visible = false;
+            _roofKind.Select(_roofKind.GetItemIndex((int)r.Kind));
+            var pitched = r.Kind != RoofKind.Flat;
+            _roofPitchLabel.Visible = _roofPitch.Visible = pitched;
+            _roofPitch.Value = r.Pitch;
+            _roofOverhang.Value = r.Overhang;
+            _roofKneeWall.Value = r.KneeWall;
+            _roofTurn.Visible = r.Kind is RoofKind.Gable or RoofKind.Shed;
+            _roofFlip.Visible = r.Kind == RoofKind.Shed;
+            _info.Text = $"Grundfläche: {Format.Metres(r.Width)} × {Format.Metres(r.Depth)}\n"
+                + $"Traufe: {Format.Metres(roof.EaveMm)} über Fußboden\n"
+                + (pitched ? $"First: {Format.Metres(roof.TopMm)} über Fußboden" : $"Oberkante: {Format.Metres(roof.TopMm)} über Fußboden");
         }
         else if (_context.Stairs.FirstOrDefault(s => s.Stair.Id == _context.SelectedStairId) is { } stair)
         {
@@ -306,6 +379,19 @@ public partial class PropertiesPanel : PanelContainer
             _levelDelete.Disabled = _context.Project.Levels.Count <= 1;
         }
         _updating = false;
+    }
+
+    private void EditRoof(Func<Roof, Roof> change, string description)
+    {
+        if (_updating || _context.SelectedRoofId is not { } id || _context.Level.FindRoof(id) is not { } roof) return;
+        var changed = change(roof);
+        if (!_context.Stack.Execute(new SetRoofCommand(_context.Project, _context.LevelId, changed, description)))
+        {
+            Refresh(); // invalid (e.g. pitch out of range): show the old values again
+            return;
+        }
+        _context.NewRoofKind = changed.Kind;
+        if (changed.Kind != RoofKind.Flat) _context.NewRoofPitch = changed.Pitch;
     }
 
     private void CommitRoomName()

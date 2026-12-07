@@ -61,7 +61,7 @@ Jeder Meilenstein endet mit etwas, das man anfassen kann. Abnahmekriterien müss
 
 ## Später / Ideen
 - Möbel (Bibliothek einfacher Modelle, Drag & Drop)
-- Dach-Werkzeug (Satteldach/Pultdach/Flachdach) – bewusst spät, ist aufwendig
+- [x] Dach-Werkzeug (Satteldach/Walmdach/Pultdach/Flachdach über Rechtecken, Giebelwände, Kniestock)
 - Begehen in Ich-Perspektive
 - Materialien/Texturen, Tageszeit-Licht
 - Installer (Inno Setup), Auto-Update

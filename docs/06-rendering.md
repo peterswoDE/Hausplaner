@@ -23,6 +23,11 @@
   über seinem Umriss, von Wandoberkante bis 5 mm unter den Fußboden darüber, mit den Treppen ausgeschnitten.
   Treppen sind massiv: jede Stufe ein Block vom Fußboden bis zu ihrer Höhe, `{Geschoss}_Treppe_{id}` (Material `stair`).
 
+- Dächer: pro Dach `{Geschoss}_Dach_{id}` (Material `roof` Ziegel bzw. `roof_flat` Kies) und
+  `{Geschoss}_Dach_{id}_Unterseite` mit Traufe und Ortgang (`roof_under`, Holz), im Knoten „Dach“ des Geschosses.
+  „Dach ab“ blendet auch die Dächer des aktiven Geschosses aus. Wände mit „Bis unters Dach“ bekommen eine schräge
+  Oberkante (Seiten bis zur Dachunterseite, Wandoberkante schräg in `wall_cut`).
+
 ## Grundriss-Export (M7)
 - Aktives Geschoss als Blatt **DIN A4** (hoch oder quer) mit **300 dpi**, im größten passenden Maßstab
   1:50, 1:100, 1:200, 1:500 … (`Core.Export.PlanPage`). Fußzeile: Titel (Datei – Geschoss), Datum, Maßstab, Maßstabsleiste.

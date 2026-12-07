@@ -22,6 +22,7 @@ public partial class FloorPlanView : Control
     public static readonly Color Warning = new("d23c2c");
     public static readonly Color PartitionFill = new("7d838c"); // walls that are not load-bearing
     public static readonly Color StairFill = new("fbfaf7");
+    public static readonly Color RoofLine = new("9a5b43");
 
     /// <summary>Pastel room colours (docs/04-bedienkonzept.md → Optik).</summary>
     private static readonly Color[] RoomColors =
@@ -211,6 +212,7 @@ public partial class FloorPlanView : Control
         DrawStairs();
         DrawWalls();
         foreach (var opening in Context.Level.Openings) DrawOpening(OpeningPlacement.Frame(Context.Level, opening), opening, WallFill);
+        DrawRoofs();
         DrawZoneLabels();
         DrawRoomLabels();
         if (!PrintMode) DrawWarnings();
@@ -369,6 +371,34 @@ public partial class FloorPlanView : Control
             var tip = line[^1];
             var dir = (tip - line[^2]).Normalized() * Px;
             DrawColoredPolygon([tip, tip - dir * 12 + dir.Orthogonal() * 6, tip - dir * 12 - dir.Orthogonal() * 6], LabelText);
+        }
+    }
+
+    /// <summary>
+    /// Roofs as in a building plan: the roof edge (with overhang) dashed, ridge and hip lines solid, form and pitch
+    /// above the roof; shed roofs get an arrow pointing down the slope.
+    /// </summary>
+    private void DrawRoofs()
+    {
+        foreach (var roof in Context.Roofs)
+        {
+            var selected = !PrintMode && roof.Roof.Id == Context.SelectedRoofId;
+            var color = selected ? Accent : RoofLine;
+            var outline = roof.Outline.Select(ToScreen).Append(ToScreen(roof.Outline[0])).ToArray();
+            for (var i = 0; i + 1 < outline.Length; i++) DrawDashedLine(outline[i], outline[i + 1], color, 1.5f * Px, 8 * Px);
+            foreach (var (a, b) in roof.Lines) DrawLine(ToScreen(a), ToScreen(b), color, 1.2f * Px, true);
+            if (roof.Roof.Kind == RoofKind.Shed)
+            {
+                var plane = roof.Planes[0];
+                var centre = ToScreen((roof.Outline[0] + roof.Outline[2]) * 0.5);
+                var down = new Vector2((float)-plane.Inward.X, (float)plane.Inward.Y) * Px; // screen Y points down
+                var tip = centre + down * 30;
+                DrawLine(centre - down * 30, tip, color, 1.5f * Px, true);
+                DrawColoredPolygon([tip, tip - down * 10 + down.Orthogonal() * 5, tip - down * 10 - down.Orthogonal() * 5], color);
+            }
+            var top = ToScreen((roof.Outline[2] + roof.Outline[3]) * 0.5);
+            var text = roof.Roof.Kind == RoofKind.Flat ? Roof.KindName(roof.Roof.Kind) : $"{Roof.KindName(roof.Roof.Kind)} {roof.Roof.Pitch}°";
+            DrawLabel(top + new Vector2(0, -14 * Px), text, color);
         }
     }
 

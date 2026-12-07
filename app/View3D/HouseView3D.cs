@@ -137,6 +137,14 @@ public partial class HouseView3D : SubViewportContainer
                 slab.Name = SlabNode;
                 node.AddChild(slab);
             }
+            var roofs = current ? _context.Roofs : RoofLayout.ComputeAll(level);
+            if (roofs.Count > 0)
+            {
+                var roofNode = new Node3D { Name = RoofNode };
+                foreach (var roof in roofs)
+                    foreach (var mesh in RoofMesher.Build(level, roof)) roofNode.AddChild(MeshConverter.ToInstance(mesh));
+                node.AddChild(roofNode);
+            }
             if (level == levels.MinBy(l => l.Elevation))
             {
                 // Terrain with the house cut out, so sunken floors are not covered by the ground.
@@ -160,6 +168,7 @@ public partial class HouseView3D : SubViewportContainer
     }
 
     private const string SlabNode = "Decke";
+    private const string RoofNode = "Dach";
 
     private void ApplyVisibility()
     {
@@ -170,6 +179,7 @@ public partial class HouseView3D : SubViewportContainer
             if (!_levelNodes.TryGetValue(level.Id, out var node) || !IsInstanceValid(node)) continue;
             node.Visible = !_cutAway || level.Elevation <= active.Elevation;
             if (node.GetNodeOrNull<Node3D>(SlabNode) is { } slab) slab.Visible = !_cutAway || level.Id != active.Id;
+            if (node.GetNodeOrNull<Node3D>(RoofNode) is { } roof) roof.Visible = !_cutAway || level.Id != active.Id;
         }
     }
 

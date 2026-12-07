@@ -19,6 +19,9 @@ public sealed class SelectTool(FloorPlanView view, EditorContext context) : IToo
     private string? _hoverZoneId;
     private string? _hoverOpeningId;
     private string? _hoverStairId;
+    private string? _hoverRoofId;
+    /// <summary>Roof edge under the cursor (0 south, 1 east, 2 north, 3 west), −1 for ridge/hip lines (move).</summary>
+    private int _hoverRoofEdge = -1;
 
     private Drag? _drag;
     private ICommand? _dragCommand;
@@ -27,6 +30,8 @@ public sealed class SelectTool(FloorPlanView view, EditorContext context) : IToo
     public string Hint =>
         context.SelectedZoneId is not null
             ? "Bodenzone: Mausrad ändert die Höhe (±1 cm, Shift ±10 cm) · Ziehen verschiebt · Entf löscht"
+            : context.SelectedRoofId is not null
+            ? "Dach: an First/Grat ziehen verschiebt · an der Dachkante ziehen ändert die Größe · Entf löscht"
             : "Auswählen: Klick wählt Knoten, Wand, Bodenzone oder Raum · Ziehen verschiebt · Doppelklick auf Raum benennt · Entf löscht · Alt = feiner Fang";
 
     /// <summary>Raised on double click into a room: the UI focuses the room name field.</summary>
@@ -45,11 +50,11 @@ public sealed class SelectTool(FloorPlanView view, EditorContext context) : IToo
                 UpdateHover(press.Position);
                 var world = view.ToWorld(press.Position);
                 var roomPoint = _hoverNodeId is null && _hoverWallId is null && _hoverZoneId is null && _hoverOpeningId is null
-                    && _hoverStairId is null
+                    && _hoverStairId is null && _hoverRoofId is null
                     && RoomDetection.RoomAt(context.Rooms, world) is not null
                     ? world
                     : (PointD?)null;
-                context.Select(_hoverNodeId, _hoverNodeId is null ? _hoverWallId : null, roomPoint, _hoverZoneId, _hoverOpeningId, _hoverStairId);
+                context.Select(_hoverNodeId, _hoverNodeId is null ? _hoverWallId : null, roomPoint, _hoverZoneId, _hoverOpeningId, _hoverStairId, _hoverRoofId);
                 if (press.DoubleClick && (roomPoint is not null || _hoverZoneId is not null))
                 {
                     if (roomPoint is null) context.Select(null, null, world); // double click in a zone edits its room
@@ -64,6 +69,8 @@ public sealed class SelectTool(FloorPlanView view, EditorContext context) : IToo
                     _drag = new Drag(press.Position, [], IsWall: true, default) { OpeningId = opening.Id, OpeningStart = opening.Offset };
                 else if (context.SelectedStairId is { } stairId)
                     _drag = new Drag(press.Position, [], IsWall: true, default) { StairId = stairId };
+                else if (context.SelectedRoofId is { } roofId && context.Level.FindRoof(roofId) is { } roof)
+                    _drag = new Drag(press.Position, [], IsWall: true, default) { Roof = roof, RoofEdge = _hoverRoofEdge };
                 else if (context.SelectedZoneId is { } zoneId)
                     _drag = new Drag(press.Position, [], IsWall: true, default) { ZoneId = zoneId };
                 return true;
@@ -86,7 +93,29 @@ public sealed class SelectTool(FloorPlanView view, EditorContext context) : IToo
         _hoverStairId = _hoverNodeId is null && _hoverWallId is null && _hoverOpeningId is null
             ? context.Stairs.FirstOrDefault(s => Polygons.Contains(s.Footprint, p))?.Stair.Id
             : null;
-        _hoverZoneId = _hoverNodeId is null && _hoverWallId is null && _hoverOpeningId is null && _hoverStairId is null ? FloorLayout.ZoneAt(context.Level.FloorZones, p)?.Id : null;
+        (_hoverRoofId, _hoverRoofEdge) = _hoverNodeId is null && _hoverWallId is null && _hoverOpeningId is null && _hoverStairId is null
+            ? RoofAt(p)
+            : (null, -1);
+        _hoverZoneId = _hoverNodeId is null && _hoverWallId is null && _hoverOpeningId is null && _hoverStairId is null && _hoverRoofId is null
+            ? FloorLayout.ZoneAt(context.Level.FloorZones, p)?.Id
+            : null;
+    }
+
+    /// <summary>A roof whose edge (resize) or ridge/hip line (move) is near the point.</summary>
+    private (string?, int) RoofAt(PointD p)
+    {
+        var tolerance = view.PickToleranceMm;
+        foreach (var roof in context.Roofs.Reverse())
+        {
+            var o = roof.Outline;
+            for (var i = 0; i < 4; i++)
+                if (SegmentMath.DistanceToSegment(p, o[i], o[(i + 1) % 4]) <= tolerance) return (roof.Roof.Id, i);
+            if (roof.Lines.Any(l => SegmentMath.DistanceToSegment(p, l.A, l.B) <= tolerance)) return (roof.Roof.Id, -1);
+            // Flat and shed roofs have no lines: the label area above the roof moves them.
+            var centre = (o[0] + o[2]) * 0.5;
+            if (roof.Lines.Count == 0 && PointD.Distance(p, centre) <= 3 * tolerance) return (roof.Roof.Id, -1);
+        }
+        return (null, -1);
     }
 
     private void DragTo(Vector2 screen)
@@ -98,6 +127,12 @@ public sealed class SelectTool(FloorPlanView view, EditorContext context) : IToo
         if (drag.OpeningId is { } openingId)
         {
             DragOpening(drag, openingId, screen);
+            return;
+        }
+
+        if (drag.Roof is { } roof)
+        {
+            DragRoof(drag, roof, screen);
             return;
         }
 
@@ -121,6 +156,29 @@ public sealed class SelectTool(FloorPlanView view, EditorContext context) : IToo
             : drag.StairId is { } stair
                 ? new EditStairCommand(context.Project, context.LevelId, stair, delta)
                 : new MoveNodesCommand(context.Project, context.LevelId, drag.NodeIds, delta);
+        _dragCommand = context.Stack.Amend(_dragCommand, command) ? command : null;
+    }
+
+    /// <summary>Moves the roof, or one of its edges (the eaves line moves with the roof edge).</summary>
+    private void DragRoof(Drag drag, Roof start, Vector2 screen)
+    {
+        var grid = FloorPlanView.FineMode ? 10 : 100;
+        var d = view.ToWorld(screen) - view.ToWorld(drag.PressScreen);
+        var (dx, dy) = ((int)(Math.Round(d.X / grid) * grid), (int)(Math.Round(d.Y / grid) * grid));
+        var (min, max) = (start.Min, start.Max);
+        switch (drag.RoofEdge)
+        {
+            case 0: min = min with { Y = Math.Min(min.Y + dy, max.Y - Roof.MinSize) }; break;
+            case 1: max = max with { X = Math.Max(max.X + dx, min.X + Roof.MinSize) }; break;
+            case 2: max = max with { Y = Math.Max(max.Y + dy, min.Y + Roof.MinSize) }; break;
+            case 3: min = min with { X = Math.Min(min.X + dx, max.X - Roof.MinSize) }; break;
+            default:
+                min += new Point2(dx, dy);
+                max += new Point2(dx, dy);
+                break;
+        }
+        var command = new SetRoofCommand(context.Project, context.LevelId, start with { Min = min, Max = max },
+            drag.RoofEdge < 0 ? "Dach verschieben" : "Dachgröße ändern");
         _dragCommand = context.Stack.Amend(_dragCommand, command) ? command : null;
     }
 
@@ -171,6 +229,23 @@ public sealed class SelectTool(FloorPlanView view, EditorContext context) : IToo
             if (!selected && (stair.Stair.Id != _hoverStairId || _drag is not null)) continue;
             foreach (var path in stair.Footprint)
                 view.OutlinePolygon(path, selected ? FloorPlanView.Accent : FloorPlanView.Hover, selected ? 2.5f : 2);
+        }
+
+        foreach (var roof in context.Roofs)
+        {
+            var selected = roof.Roof.Id == context.SelectedRoofId;
+            var hovered = roof.Roof.Id == _hoverRoofId && _drag is null;
+            if (!selected && !hovered) continue;
+            var color = selected ? FloorPlanView.Accent : FloorPlanView.Hover;
+            view.OutlinePolygon(roof.Outline, color with { A = 0.6f }, 1.5f);
+            if (hovered && _hoverRoofEdge >= 0)
+                view.DrawLine(view.ToScreen(roof.Outline[_hoverRoofEdge]), view.ToScreen(roof.Outline[(_hoverRoofEdge + 1) % 4]), color, 4, true);
+            if (selected)
+            {
+                var r = roof.Roof;
+                view.DrawLabel(view.ToScreen((roof.Outline[0] + roof.Outline[1]) * 0.5) + new Vector2(0, 16), Format.Metres(r.Width), color);
+                view.DrawLabel(view.ToScreen((roof.Outline[1] + roof.Outline[2]) * 0.5) + new Vector2(36, 0), Format.Metres(r.Depth), color);
+            }
         }
 
         var outlines = context.Outlines.Walls;
@@ -230,7 +305,7 @@ public sealed class SelectTool(FloorPlanView view, EditorContext context) : IToo
             return true;
         }
         if (context.SelectedNodeId is not null || context.SelectedWallId is not null || context.SelectedZoneId is not null
-            || context.SelectedOpeningId is not null || context.SelectedStairId is not null)
+            || context.SelectedOpeningId is not null || context.SelectedStairId is not null || context.SelectedRoofId is not null)
         {
             context.ClearSelection();
             return true;
@@ -241,7 +316,7 @@ public sealed class SelectTool(FloorPlanView view, EditorContext context) : IToo
     public void Deactivate()
     {
         EndDrag();
-        _hoverNodeId = _hoverWallId = _hoverZoneId = _hoverOpeningId = _hoverStairId = null;
+        _hoverNodeId = _hoverWallId = _hoverZoneId = _hoverOpeningId = _hoverStairId = _hoverRoofId = null;
     }
 
     private sealed record Drag(Vector2 PressScreen, string[] NodeIds, bool IsWall, Point2 NodeStart)
@@ -258,5 +333,10 @@ public sealed class SelectTool(FloorPlanView view, EditorContext context) : IToo
 
         /// <summary>Set when a stair is dragged.</summary>
         public string? StairId { get; init; }
+
+        /// <summary>Set when a roof (or one of its edges, <see cref="RoofEdge"/> ≥ 0) is dragged; the roof at the start.</summary>
+        public Roof? Roof { get; init; }
+
+        public int RoofEdge { get; init; } = -1;
     }
 }

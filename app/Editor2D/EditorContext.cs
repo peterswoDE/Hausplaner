@@ -12,6 +12,7 @@ public sealed class EditorContext
     private IReadOnlyList<RoomFloor>? _floors;
     private IReadOnlyList<PointD[]>? _floorHoles;
     private IReadOnlyList<StairGeometry>? _stairs;
+    private IReadOnlyList<RoofGeometry>? _roofs;
     private WallFootprint? _belowOutlines;
     private ICommand? _heightCommand;
 
@@ -63,6 +64,18 @@ public sealed class EditorContext
     public string? SelectedStairId { get; private set; }
 
     public Stair? SelectedStair => SelectedStairId is { } id ? Level.FindStair(id) : null;
+
+    public string? SelectedRoofId { get; private set; }
+
+    public RoofGeometry? SelectedRoof => SelectedRoofId is { } id ? Roofs.FirstOrDefault(r => r.Roof.Id == id) : null;
+
+    /// <summary>Form and pitch for new roofs: the last ones created or edited.</summary>
+    public RoofKind NewRoofKind { get; set; } = RoofKind.Gable;
+
+    public int NewRoofPitch { get; set; } = Roof.DefaultPitch;
+
+    /// <summary>Cached geometry of the active level's roofs.</summary>
+    public IReadOnlyList<RoofGeometry> Roofs => _roofs ??= RoofLayout.ComputeAll(Level);
 
     public Opening? SelectedOpening => SelectedOpeningId is { } id ? Level.FindOpening(id) : null;
 
@@ -147,6 +160,7 @@ public sealed class EditorContext
         _floors = null;
         _floorHoles = null;
         _stairs = null;
+        _roofs = null;
         _belowOutlines = null;
     }
 
@@ -158,10 +172,11 @@ public sealed class EditorContext
     }
 
     public void Select(string? nodeId, string? wallId, PointD? roomPoint = null, string? zoneId = null, string? openingId = null,
-        string? stairId = null)
+        string? stairId = null, string? roofId = null)
     {
         if (SelectedNodeId == nodeId && SelectedWallId == wallId && SelectedRoomPoint == roomPoint && SelectedZoneId == zoneId
-            && SelectedOpeningId == openingId && SelectedStairId == stairId) return;
+            && SelectedOpeningId == openingId && SelectedStairId == stairId && SelectedRoofId == roofId) return;
+        SelectedRoofId = roofId;
         SelectedOpeningId = openingId;
         SelectedStairId = stairId;
         SelectedNodeId = nodeId;
@@ -177,13 +192,14 @@ public sealed class EditorContext
     public void DeleteSelection()
     {
         if (SelectedWallId is null && SelectedNodeId is null && SelectedZoneId is null && SelectedOpeningId is null
-            && SelectedStairId is null) return;
+            && SelectedStairId is null && SelectedRoofId is null) return;
         Execute(new DeleteElementsCommand(Project, LevelId,
             SelectedWallId is null ? [] : [SelectedWallId],
             SelectedNodeId is null ? [] : [SelectedNodeId],
             SelectedZoneId is null ? [] : [SelectedZoneId],
             SelectedOpeningId is null ? [] : [SelectedOpeningId],
-            SelectedStairId is null ? [] : [SelectedStairId]));
+            SelectedStairId is null ? [] : [SelectedStairId],
+            SelectedRoofId is null ? [] : [SelectedRoofId]));
     }
 
     /// <summary>
@@ -216,8 +232,9 @@ public sealed class EditorContext
         var zone = SelectedZone is not null ? SelectedZoneId : null;
         var opening = SelectedOpening is not null ? SelectedOpeningId : null;
         var stair = SelectedStair is not null ? SelectedStairId : null;
+        var roof = SelectedRoofId is not null && Level.FindRoof(SelectedRoofId) is not null ? SelectedRoofId : null;
         var heightCommand = _heightCommand;
-        Select(node, wall, room, zone, opening, stair);
+        Select(node, wall, room, zone, opening, stair, roof);
         _heightCommand = heightCommand; // a height change must not end the wheel merge
     }
 }
