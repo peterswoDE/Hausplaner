@@ -3,7 +3,7 @@
 Jeder Meilenstein endet mit etwas, das man anfassen kann. Abnahmekriterien müssen erfüllt sein, bevor der nächste beginnt.
 
 ## M0 – Gerüst
-- [ ] Godot .NET öffnet das Projekt, `Main.tscn` startet mit leerem Fenster (SDK-Version in `Hausplaner.csproj` und `project.godot` ggf. an installierte Version anpassen)
+- [x] Godot .NET öffnet das Projekt, `Main.tscn` startet mit leerem Fenster (SDK-Version in `Hausplaner.csproj` und `project.godot` ggf. an installierte Version anpassen)
 - [x] `Hausplaner.sln` anlegen (`dotnet new sln`, alle drei Projekte hinzufügen), Testprojekt laut `tests/README.md` erzeugen; `dotnet build` und `dotnet test` laufen grün
 - [x] Core hat `Project`/`Level`-Grundtypen und einen Beispieltest
 
