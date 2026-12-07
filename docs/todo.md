@@ -20,7 +20,7 @@ in `05-roadmap.md`.
       eine dritte Vorgabe-Schaltfläche (z. B. 36,5 cm).
 - [x] **Einstellungen vor dem Setzen:** Bei aktivem Werkzeug (Tür, Fenster, Treppe, Podest …) die Maße für neue
       Elemente im Panel einstellen können (z. B. Türformat), bevor man klickt.
-- [ ] **Wände fixieren:** Wände als „fix“ markieren, damit sie nicht versehentlich verschoben werden.
+- [x] **Wände fixieren:** Wände als „fix“ markieren, damit sie nicht versehentlich verschoben werden.
 - [x] **Wände in Achsrichtung verschieben:** Wand nur senkrecht zu sich selbst (bzw. nur in X oder Y) verschieben,
       ohne dass sie verkippt.
 - [ ] **Winkel zwischen Wänden einstellen:** Winkel einer Wand zur Nachbarwand im Panel eingeben.

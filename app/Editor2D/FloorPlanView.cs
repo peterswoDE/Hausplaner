@@ -475,6 +475,17 @@ public partial class FloorPlanView : Control
             if (Context.Outlines.Walls.TryGetValue(wall.Id, out var polygon)) FillPolygon(polygon, wall.LoadBearing ? WallFill : PartitionFill);
         foreach (var (nodeId, hub) in Context.Outlines.Hubs)
             FillPolygon(hub, Context.Level.WallsAt(nodeId).Any(w => w.LoadBearing) ? WallFill : PartitionFill);
+        if (PrintMode) return;
+        foreach (var wall in Context.Level.Walls.Where(w => w.Locked))
+            if (Context.Outlines.Walls.TryGetValue(wall.Id, out var polygon)) DrawLock(polygon);
+    }
+
+    /// <summary>Small padlock in the middle of a fixed wall.</summary>
+    private void DrawLock(PointD[] polygon)
+    {
+        var centre = ToScreen(new PointD(polygon.Average(p => p.X), polygon.Average(p => p.Y)));
+        DrawRect(new Rect2(centre + new Vector2(-5, -1), new Vector2(10, 8)), Colors.White);
+        DrawArc(centre + new Vector2(0, -1), 3.5f, Mathf.Pi, Mathf.Tau, 10, Colors.White, 1.8f, true);
     }
 
     /// <summary>

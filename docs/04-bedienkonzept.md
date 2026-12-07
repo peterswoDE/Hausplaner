@@ -14,7 +14,7 @@ Tragende Wände sind dunkel, nicht tragende heller; umschaltbar im Panel („Tra
 
 | Taste | Werkzeug | Verhalten |
 |---|---|---|
-| V | Auswählen | Klick wählt Knoten/Öffnung/Wand/Möbel/Treppe/Dach/Zone/Raum (in dieser Reihenfolge); Ziehen verschiebt (Zonen im Raster; Wände nur parallel, quer zu sich selbst – Shift = frei); Entf löscht; Doppelklick in einen Raum (auch auf einer Zone) → Name bearbeiten |
+| V | Auswählen | Klick wählt Knoten/Öffnung/Wand/Möbel/Treppe/Dach/Zone/Raum (in dieser Reihenfolge); Ziehen verschiebt (Zonen im Raster; Wände nur parallel, quer zu sich selbst – Shift = frei; „Fixiert“ im Panel sperrt eine Wand samt Endpunkten, Schloss-Symbol im Plan); Entf löscht; Doppelklick in einen Raum (auch auf einer Zone) → Name bearbeiten |
 | W | Wand | Klick-Klick-Klick zeichnet eine Wandkette; Doppelklick oder Esc beendet; Klick auf Startpunkt schließt |
 | R | Raum | Rechteck aufziehen (oder zwei Ecken klicken) → vier Wände; schließt an bestehende Wände an |
 | D | Tür | Klick auf Wand setzt Tür, Durchgang oder Garagentor (Art und Format im Panel, Standard 885 × 2010 mm; Tor 2500 × 2125 mm, Paneele auf der Seite des Mauszeigers); Vorschau unter dem Mauszeiger, rastet in der Wandmitte ein, Abstände zu den Wänden stehen dran; rot = passt nicht. Aufschlag zur Seite des Mauszeigers; Aufschlag/Anschlag im Panel umschaltbar, dort auch Tür ↔ Durchgang |

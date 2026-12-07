@@ -31,6 +31,7 @@ public partial class PropertiesPanel : PanelContainer
     private HBoxContainer _doorButtons = null!;
     private CheckBox _loadBearing = null!;
     private CheckBox _toRoof = null!;
+    private CheckBox _locked = null!;
     private VBoxContainer _roofBox = null!;
     private OptionButton _roofKind = null!;
     private Label _roofPitchLabel = null!;
@@ -226,6 +227,17 @@ public partial class PropertiesPanel : PanelContainer
                 _context.Execute(new SetWallToRoofCommand(_context.Project, _context.LevelId, [id], on));
         };
         _thicknessBox.AddChild(_toRoof);
+        _locked = new CheckBox
+        {
+            Text = "Fixiert (nicht verschiebbar)", FocusMode = FocusModeEnum.None,
+            TooltipText = "Die Wand und ihre Endpunkte lassen sich nicht mehr verschieben; Dicke usw. bleiben änderbar.",
+        };
+        _locked.Toggled += on =>
+        {
+            if (!_updating && _context.SelectedWallId is { } id)
+                _context.Execute(new SetWallLockedCommand(_context.Project, _context.LevelId, [id], on));
+        };
+        _thicknessBox.AddChild(_locked);
 
         _roofBox = new VBoxContainer();
         box.AddChild(_roofBox);
@@ -550,6 +562,7 @@ public partial class PropertiesPanel : PanelContainer
         _furnitureBox.Visible = false;
         _libraryBox.Visible = false;
         _toRoof.Visible = false;
+        _locked.Visible = false;
         _thicknessBox.Visible = false;
         _thicknessLabel.Text = "Wanddicke für neue Wände";
         _thickness.Value = _context.WallThickness;
@@ -573,6 +586,8 @@ public partial class PropertiesPanel : PanelContainer
             _loadBearing.ButtonPressed = wall.LoadBearing;
             _toRoof.Visible = true;
             _toRoof.ButtonPressed = wall.ToRoof;
+            _locked.Visible = true;
+            _locked.ButtonPressed = wall.Locked;
             if (wall.ToRoof && _context.Roofs.Count == 0) _info.Text += "\nBis unters Dach wirkt erst unter einem Dach (Werkzeug A).";
         }
         else if (_context.SelectedFurniture is { } furniture)

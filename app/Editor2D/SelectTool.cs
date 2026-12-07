@@ -31,6 +31,8 @@ public sealed class SelectTool(FloorPlanView view, EditorContext context) : IToo
     public string Hint =>
         context.SelectedZoneId is not null
             ? "Bodenzone: Mausrad ändert die Höhe (±1 cm, Shift ±10 cm) · Ziehen verschiebt · Entf löscht"
+            : context.SelectedWallId is { } lockedId && context.Level.FindWall(lockedId) is { Locked: true }
+            ? "Wand ist fixiert: sie und ihre Endpunkte lassen sich nicht verschieben · „Fixiert“ im Panel lösen"
             : context.SelectedWallId is not null
             ? "Wand: Ziehen verschiebt sie parallel (quer zur Wand) · Shift = frei verschieben · Lage zur Achse, Dicke usw. im Panel · Entf löscht"
             : context.SelectedFurnitureId is not null
