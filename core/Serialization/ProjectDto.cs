@@ -34,6 +34,14 @@ internal sealed class LevelDto
     public List<StairDto> Stairs { get; set; } = new(); // optional, added in M6
     public List<RoofDto> Roofs { get; set; } = new(); // optional, added with the roof tool
     public List<FurnitureDto> Furniture { get; set; } = new(); // optional, added with furniture
+    public List<PipeDto>? Pipes { get; set; } // optional, written only when the level has pipes
+}
+
+internal sealed class PipeDto
+{
+    public string Id { get; set; } = "";
+    public PipeKind Kind { get; set; }
+    public List<PointDto> Path { get; set; } = new();
 }
 
 internal sealed class FurnitureDto

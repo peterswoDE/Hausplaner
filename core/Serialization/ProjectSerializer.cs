@@ -121,6 +121,10 @@ public static class ProjectSerializer
                 Id = f.Id, Type = f.Type, X = f.Position.X, Y = f.Position.Y, Rotation = f.Rotation,
                 Width = f.Width, Depth = f.Depth, Height = f.Height,
             }).ToList(),
+            Pipes = level.Pipes.Count == 0 ? null : level.Pipes.Select(p => new PipeDto
+            {
+                Id = p.Id, Kind = p.Kind, Path = p.Path.Select(q => new PointDto { X = q.X, Y = q.Y }).ToList(),
+            }).ToList(),
             Openings = level.Openings.Select(o => new OpeningDto
             {
                 Id = o.Id, WallId = o.WallId, Kind = o.Kind, Offset = o.Offset, Width = o.Width, Height = o.Height,
@@ -207,6 +211,13 @@ public static class ProjectSerializer
                 var furniture = new Furniture(f.Id, f.Type, new Point2(f.X, f.Y), f.Rotation, f.Width, f.Depth, f.Height);
                 if (FurnitureLayout.Validate(furniture) is { } reason) throw new ProjectFormatException($"Möbel '{f.Id}' ist ungültig: {reason}");
                 level.FurnitureList.Add(furniture);
+            }
+            foreach (var p in l.Pipes ?? [])
+            {
+                Unique(ids, p.Id, "Leitung");
+                var path = (p.Path ?? []).Select(q => new Point2(q.X, q.Y)).ToArray();
+                if (Pipe.Validate(p.Kind, path) is { } reason) throw new ProjectFormatException($"Leitung '{p.Id}' ist ungültig: {reason}");
+                level.PipeList.Add(new Pipe(p.Id, p.Kind, path));
             }
             foreach (var r in l.RoomInfos)
             {

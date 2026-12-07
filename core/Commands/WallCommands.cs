@@ -85,7 +85,7 @@ public sealed class DeleteElementsCommand(
     Project project, string levelId, IReadOnlyCollection<string> wallIds, IReadOnlyCollection<string> nodeIds,
     IReadOnlyCollection<string>? zoneIds = null, IReadOnlyCollection<string>? openingIds = null,
     IReadOnlyCollection<string>? stairIds = null, IReadOnlyCollection<string>? roofIds = null,
-    IReadOnlyCollection<string>? furnitureIds = null)
+    IReadOnlyCollection<string>? furnitureIds = null, IReadOnlyCollection<string>? pipeIds = null)
     : LevelEditCommand(project, levelId)
 {
     public override string Description => "Löschen";
@@ -99,6 +99,7 @@ public sealed class DeleteElementsCommand(
         var stairs = (stairIds ?? []).ToHashSet();
         var roofs = (roofIds ?? []).ToHashSet();
         var furniture = (furnitureIds ?? []).ToHashSet();
+        var pipes = (pipeIds ?? []).ToHashSet();
         // End nodes of removed walls: a wall split there by the removed one (T-junction) becomes one wall again.
         var ends = level.WallList.Where(w => walls.Contains(w.Id) || nodes.Contains(w.A) || nodes.Contains(w.B))
             .SelectMany(w => new[] { w.A, w.B }).Where(n => !nodes.Contains(n)).ToHashSet();
@@ -109,6 +110,7 @@ public sealed class DeleteElementsCommand(
         removed += level.StairList.RemoveAll(s => stairs.Contains(s.Id));
         removed += level.RoofList.RemoveAll(r => roofs.Contains(r.Id));
         removed += level.FurnitureList.RemoveAll(f => furniture.Contains(f.Id));
+        removed += level.PipeList.RemoveAll(p => pipes.Contains(p.Id));
         if (ends.Count > 0) Geometry.WallGraph.MergeCollinear(level, ends);
         return removed > 0;
     }

@@ -21,7 +21,8 @@ Project
      ├─ roomInfos[]          Metadaten zu (abgeleiteten) Räumen
      ├─ stairs[]             Treppen ins Geschoss darüber (M6)
      ├─ roofs[]              Dächer über Rechtecken (Dach-Werkzeug)
-     └─ furniture[]          Möbel (eingebaute Formen oder importierte .glb-Modelle)
+     ├─ furniture[]          Möbel (eingebaute Formen oder importierte .glb-Modelle)
+     └─ pipes[]              Leitungen und Fall-/Steigleitungen (nur Markierung)
 ```
 
 IDs sind kurze Strings (`"w_8f3a"`), stabil über Speichern/Laden.
@@ -37,6 +38,7 @@ IDs sind kurze Strings (`"w_8f3a"`), stabil über Speichern/Laden.
 | stairs[] | Stair | Treppen, die von diesem Geschoss ins nächste darüber führen (ab M6, optional) |
 | roofs[] | Roof | Dächer auf diesem Geschoss (optional) |
 | furniture[] | Furniture | Möbel auf diesem Geschoss (optional) |
+| pipes[] | Pipe | Leitungen auf diesem Geschoss (optional, nur geschrieben, wenn vorhanden) |
 
 - Die Liste `levels[]` ist von unten nach oben sortiert. Geschosse **stapeln sich** (M6): Ändert ein Command
   Wandhöhe oder Deckenstärke, werden alle darüberliegenden neu gesetzt:
@@ -189,6 +191,15 @@ auf dessen Wänden es liegt.
 - Ein Möbel steht auf der Bodenhöhe an seiner Mitte (Bodenzonen zählen mit, `FurnitureLayout.FloorHeightAt`).
 - Wandfang (`FurniturePlacement.SnapToWall`): innerhalb von 400 mm einer Wandseite rückt das Möbel mit dem Rücken
   an die Wand und dreht sich entsprechend.
+
+## Pipes (Leitungen)
+
+`Pipe { id, kind, path: [ {x,y} … ] }` – eine reine Markierung zum Planen von Leitungswegen; kein 3D-Körper,
+schneidet keine Wände.
+- `kind`: `wastewater` (Abwasser), `water` (Trinkwasser), `heating` (Heizung), `electric` (Strom).
+- `path` mit ≥ 2 Punkten = Leitung als Linienzug; mit genau **einem** Punkt = senkrechte Fall-/Steigleitung,
+  die durch das Geschoss geht. Zwei gleiche Punkte direkt hintereinander sind ungültig.
+- Die Geschosse direkt darüber und darunter zeigen die Leitungen blass an, damit man die Route dort fortsetzen kann.
 
 ## Dateiformat
 
