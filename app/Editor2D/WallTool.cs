@@ -85,7 +85,7 @@ public sealed class WallTool(FloorPlanView view, EditorContext context) : ITool
     private void AddWallTo(Point2 p)
     {
         if (_start is not { } start || p == start) return;
-        context.Execute(new AddWallCommand(context.Project, context.LevelId, start, p, context.WallThickness));
+        context.Execute(new AddWallCommand(context.Project, context.LevelId, start, p, context.WallThickness, context.NewWallLoadBearing));
         if (p == _chainFirst) EndChain();
         else _start = p;
     }

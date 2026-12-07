@@ -23,6 +23,18 @@ public partial class HouseView3D : SubViewportContainer
     private readonly HashSet<string> _dirtyLevels = new();
     private bool _allDirty = true;
     private bool _framePending = true;
+    private bool _cutAway;
+
+    /// <summary>"Dach ab": hides the levels above the active one and the active level's ceiling.</summary>
+    public bool CutAway
+    {
+        get => _cutAway;
+        set
+        {
+            _cutAway = value;
+            ApplyVisibility();
+        }
+    }
 
     private Vector3 _target;
     private float _yaw = Mathf.DegToRad(-30);
@@ -34,6 +46,7 @@ public partial class HouseView3D : SubViewportContainer
         _context = context;
         context.Stack.Changed += OnModelChanged;
         context.ProjectReplaced += () => _framePending = true;
+        context.LevelChanged += ApplyVisibility;
     }
 
     public override void _Ready()
@@ -80,8 +93,17 @@ public partial class HouseView3D : SubViewportContainer
 
     private void OnModelChanged(ModelChange change)
     {
-        if (change.LevelId is { } id) _dirtyLevels.Add(id);
-        else _allDirty = true;
+        if (change.LevelId is { } id)
+        {
+            _dirtyLevels.Add(id);
+            // Stairs of this level cut the floor of the level above.
+            if (_context.Project.Levels.FirstOrDefault(l => l.Id == id) is { } level && _context.Project.LevelAbove(level) is { } above)
+                _dirtyLevels.Add(above.Id);
+        }
+        else
+        {
+            _allDirty = true;
+        }
         if (IsVisibleInTree()) Refresh();
     }
 
@@ -104,8 +126,16 @@ public partial class HouseView3D : SubViewportContainer
             var settings = _context.Project.Settings;
             var meshes = current
                 ? LevelMesher.Build(level, settings, _context.Outlines, _context.Rooms, _context.Floors)
-                : LevelMesher.Build(level, settings);
+                : LevelMesher.Build(level, settings, floorHoles: StairLayout.FloorHoles(_context.Project, level));
             foreach (var mesh in meshes) node.AddChild(MeshConverter.ToInstance(mesh));
+            if (_context.Project.LevelAbove(level) is not null)
+            {
+                var slab = MeshConverter.ToInstance(current
+                    ? SlabMesher.Build(level, settings, _context.Outlines, _context.Rooms)
+                    : SlabMesher.Build(level, settings));
+                slab.Name = SlabNode;
+                node.AddChild(slab);
+            }
             if (level == levels.MinBy(l => l.Elevation))
             {
                 // Terrain with the house cut out, so sunken floors are not covered by the ground.
@@ -119,11 +149,26 @@ public partial class HouseView3D : SubViewportContainer
             _levelNodes[level.Id] = node;
         }
         _dirtyLevels.Clear();
+        ApplyVisibility();
 
         if (_framePending)
         {
             FrameAll();
             _framePending = false;
+        }
+    }
+
+    private const string SlabNode = "Decke";
+
+    private void ApplyVisibility()
+    {
+        if (_context is null) return;
+        var active = _context.Level;
+        foreach (var level in _context.Project.Levels)
+        {
+            if (!_levelNodes.TryGetValue(level.Id, out var node) || !IsInstanceValid(node)) continue;
+            node.Visible = !_cutAway || level.Elevation <= active.Elevation;
+            if (node.GetNodeOrNull<Node3D>(SlabNode) is { } slab) slab.Visible = !_cutAway || level.Id != active.Id;
         }
     }
 

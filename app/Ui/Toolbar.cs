@@ -2,7 +2,7 @@ using Godot;
 
 namespace Hausplaner.App.Ui;
 
-public enum ToolKind { Select, Wall, Room, Zone, Door, Window }
+public enum ToolKind { Select, Wall, Room, Zone, Door, Window, Stair }
 
 /// <summary>Left tool bar: file actions, tools, undo/redo.</summary>
 public partial class Toolbar : PanelContainer
@@ -41,6 +41,7 @@ public partial class Toolbar : PanelContainer
         AddTool(box, group, ToolKind.Zone, "Podest (P)");
         AddTool(box, group, ToolKind.Door, "Tür (D)");
         AddTool(box, group, ToolKind.Window, "Fenster (F)");
+        AddTool(box, group, ToolKind.Stair, "Treppe (T)");
 
         box.AddChild(new HSeparator());
         _view3D = Action("3D-Ansicht (Tab)", "Zwischen Grundriss und 3D umschalten", () => ViewToggleRequested?.Invoke());

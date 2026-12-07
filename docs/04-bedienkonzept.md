@@ -4,7 +4,11 @@
 
 Ein Fenster, links Werkzeugleiste, rechts Eigenschaften der Auswahl, Mitte die Arbeitsfläche.
 **Tab** wechselt zwischen 2D-Grundriss und 3D-Ansicht (später optional geteilte Ansicht).
-Geschoss-Umschalter oben (EG / OG / +).
+Geschoss-Umschalter oben (EG / OG / +), **Bild↑/Bild↓** wechseln das Geschoss. „+“ legt ein Geschoss oben an und
+übernimmt die tragenden Wände. Das Geschoss darunter ist blass zu sehen (Wandumrisse), Treppen von unten erscheinen
+als gestrichelte Deckenöffnung. Ohne Auswahl zeigt das Panel Name, Raumhöhe und Deckenstärke des Geschosses
+(darüberliegende rücken automatisch mit) und „Geschoss löschen“. Rückgängig auf einem anderen Geschoss wechselt dorthin.
+Tragende Wände sind dunkel, nicht tragende heller; umschaltbar im Panel („Tragende Wand“).
 
 ## Werkzeuge (2D)
 
@@ -16,6 +20,7 @@ Geschoss-Umschalter oben (EG / OG / +).
 | D | Tür | Klick auf Wand setzt Tür (Standard 885 × 2010 mm); Vorschau unter dem Mauszeiger, rastet in der Wandmitte ein, Abstände zu den Wänden stehen dran; rot = passt nicht. Aufschlag zur Seite des Mauszeigers; Aufschlag/Anschlag im Panel umschaltbar, dort auch Tür ↔ Durchgang |
 | F | Fenster | Klick auf Wand setzt Fenster (Standard 1010 × 1260 mm, Brüstung 900 mm); Breite, Höhe, Brüstung im Panel. Ausgewählte Öffnungen lassen sich mit V entlang der Wand ziehen |
 | P | Podest/Bodenzone | Rechteck aufziehen oder Eckpunkte klicken (schließen: erster Punkt, Doppelklick oder Enter; Rücktaste nimmt den letzten Punkt zurück). Neue Zonen starten mit der zuletzt gewählten Höhe (anfangs +170 mm) und sind danach ausgewählt. Höhe per Mausrad über der ausgewählten Zone (±10 mm, mit Shift ±100 mm; eine Raddrehfolge = ein Rückgängig-Schritt) oder im Panel, dort auch Kante: Stufen / senkrechte Kante |
+| T | Treppe | Antritt klicken, Richtung mit der Maus; die Länge ergibt sich aus Stufenhöhe und Auftritt. Klick setzt ein Podest (bis zu zwei: L, U), Doppelklick/Enter fertig, Rücktaste nimmt das letzte Podest zurück. Im Grundriss mit Stufen, Lauflinie, Pfeil nach oben und „15 × 180 mm“ |
 | M | Messen | Abstand zwischen zwei Punkten anzeigen |
 
 ## Rückmeldung beim Zeichnen

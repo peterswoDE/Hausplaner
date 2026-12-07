@@ -18,6 +18,7 @@ public sealed class SelectTool(FloorPlanView view, EditorContext context) : IToo
     private string? _hoverWallId;
     private string? _hoverZoneId;
     private string? _hoverOpeningId;
+    private string? _hoverStairId;
 
     private Drag? _drag;
     private ICommand? _dragCommand;
@@ -44,10 +45,11 @@ public sealed class SelectTool(FloorPlanView view, EditorContext context) : IToo
                 UpdateHover(press.Position);
                 var world = view.ToWorld(press.Position);
                 var roomPoint = _hoverNodeId is null && _hoverWallId is null && _hoverZoneId is null && _hoverOpeningId is null
+                    && _hoverStairId is null
                     && RoomDetection.RoomAt(context.Rooms, world) is not null
                     ? world
                     : (PointD?)null;
-                context.Select(_hoverNodeId, _hoverNodeId is null ? _hoverWallId : null, roomPoint, _hoverZoneId, _hoverOpeningId);
+                context.Select(_hoverNodeId, _hoverNodeId is null ? _hoverWallId : null, roomPoint, _hoverZoneId, _hoverOpeningId, _hoverStairId);
                 if (press.DoubleClick && (roomPoint is not null || _hoverZoneId is not null))
                 {
                     if (roomPoint is null) context.Select(null, null, world); // double click in a zone edits its room
@@ -60,6 +62,8 @@ public sealed class SelectTool(FloorPlanView view, EditorContext context) : IToo
                     _drag = new Drag(press.Position, [wall.A, wall.B], IsWall: true, default);
                 else if (context.SelectedOpening is { } opening)
                     _drag = new Drag(press.Position, [], IsWall: true, default) { OpeningId = opening.Id, OpeningStart = opening.Offset };
+                else if (context.SelectedStairId is { } stairId)
+                    _drag = new Drag(press.Position, [], IsWall: true, default) { StairId = stairId };
                 else if (context.SelectedZoneId is { } zoneId)
                     _drag = new Drag(press.Position, [], IsWall: true, default) { ZoneId = zoneId };
                 return true;
@@ -79,7 +83,10 @@ public sealed class SelectTool(FloorPlanView view, EditorContext context) : IToo
         _hoverNodeId = HitTest.NodeAt(context.Level, p, view.PickToleranceMm)?.Id;
         _hoverOpeningId = _hoverNodeId is null ? OpeningPlacement.OpeningAt(context.Level, p, view.PickToleranceMm / 2)?.Id : null;
         _hoverWallId = _hoverNodeId is null && _hoverOpeningId is null ? HitTest.WallAt(context.Level, p, view.PickToleranceMm)?.Id : null;
-        _hoverZoneId = _hoverNodeId is null && _hoverWallId is null && _hoverOpeningId is null ? FloorLayout.ZoneAt(context.Level.FloorZones, p)?.Id : null;
+        _hoverStairId = _hoverNodeId is null && _hoverWallId is null && _hoverOpeningId is null
+            ? context.Stairs.FirstOrDefault(s => Polygons.Contains(s.Footprint, p))?.Stair.Id
+            : null;
+        _hoverZoneId = _hoverNodeId is null && _hoverWallId is null && _hoverOpeningId is null && _hoverStairId is null ? FloorLayout.ZoneAt(context.Level.FloorZones, p)?.Id : null;
     }
 
     private void DragTo(Vector2 screen)
@@ -111,7 +118,9 @@ public sealed class SelectTool(FloorPlanView view, EditorContext context) : IToo
 
         ICommand command = drag.ZoneId is { } zone
             ? new MoveFloorZoneCommand(context.Project, context.LevelId, zone, delta)
-            : new MoveNodesCommand(context.Project, context.LevelId, drag.NodeIds, delta);
+            : drag.StairId is { } stair
+                ? new EditStairCommand(context.Project, context.LevelId, stair, delta)
+                : new MoveNodesCommand(context.Project, context.LevelId, drag.NodeIds, delta);
         _dragCommand = context.Stack.Amend(_dragCommand, command) ? command : null;
     }
 
@@ -155,6 +164,14 @@ public sealed class SelectTool(FloorPlanView view, EditorContext context) : IToo
         }
         else if (_drag is null && context.Level.Openings.FirstOrDefault(o => o.Id == _hoverOpeningId) is { } hovered)
             view.DrawOpening(OpeningPlacement.Frame(context.Level, hovered), hovered, FloorPlanView.Hover);
+
+        foreach (var stair in context.Stairs)
+        {
+            var selected = stair.Stair.Id == context.SelectedStairId;
+            if (!selected && (stair.Stair.Id != _hoverStairId || _drag is not null)) continue;
+            foreach (var path in stair.Footprint)
+                view.OutlinePolygon(path, selected ? FloorPlanView.Accent : FloorPlanView.Hover, selected ? 2.5f : 2);
+        }
 
         var outlines = context.Outlines.Walls;
         if (_drag is null && _hoverWallId is { } hw && hw != context.SelectedWallId && outlines.TryGetValue(hw, out var hoverPoly))
@@ -213,7 +230,7 @@ public sealed class SelectTool(FloorPlanView view, EditorContext context) : IToo
             return true;
         }
         if (context.SelectedNodeId is not null || context.SelectedWallId is not null || context.SelectedZoneId is not null
-            || context.SelectedOpeningId is not null)
+            || context.SelectedOpeningId is not null || context.SelectedStairId is not null)
         {
             context.ClearSelection();
             return true;
@@ -224,7 +241,7 @@ public sealed class SelectTool(FloorPlanView view, EditorContext context) : IToo
     public void Deactivate()
     {
         EndDrag();
-        _hoverNodeId = _hoverWallId = _hoverZoneId = _hoverOpeningId = null;
+        _hoverNodeId = _hoverWallId = _hoverZoneId = _hoverOpeningId = _hoverStairId = null;
     }
 
     private sealed record Drag(Vector2 PressScreen, string[] NodeIds, bool IsWall, Point2 NodeStart)
@@ -238,5 +255,8 @@ public sealed class SelectTool(FloorPlanView view, EditorContext context) : IToo
         public string? OpeningId { get; init; }
 
         public int OpeningStart { get; init; }
+
+        /// <summary>Set when a stair is dragged.</summary>
+        public string? StairId { get; init; }
     }
 }

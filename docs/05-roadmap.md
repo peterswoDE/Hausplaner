@@ -49,9 +49,9 @@ Jeder Meilenstein endet mit etwas, das man anfassen kann. Abnahmekriterien müss
 - [x] Aussparungen im 3D-Wandmesh, einfache Tür-/Fensterrahmen
 
 ## M6 – Mehrere Geschosse
-- [ ] Geschosse anlegen/umschalten, darunterliegendes Geschoss blass einblenden
-- [ ] Decken zwischen Geschossen, Treppen mit Deckenöffnung
-- [ ] 3D: alle Geschosse, oberes optional ausblenden („Dach ab“)
+- [x] Geschosse anlegen/umschalten, darunterliegendes Geschoss blass einblenden
+- [x] Decken zwischen Geschossen, Treppen mit Deckenöffnung
+- [x] 3D: alle Geschosse, oberes optional ausblenden („Dach ab“)
 
 ## M7 – Export und Renderings
 - [ ] Grundriss als PNG/PDF

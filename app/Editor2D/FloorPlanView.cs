@@ -20,6 +20,8 @@ public partial class FloorPlanView : Control
     public static readonly Color LabelText = new("2b2f36");
     public static readonly Color StepLine = new("6b6258");
     public static readonly Color Warning = new("d23c2c");
+    public static readonly Color PartitionFill = new("7d838c"); // walls that are not load-bearing
+    public static readonly Color StairFill = new("fbfaf7");
 
     /// <summary>Pastel room colours (docs/04-bedienkonzept.md → Optik).</summary>
     private static readonly Color[] RoomColors =
@@ -185,11 +187,14 @@ public partial class FloorPlanView : Control
         DrawGrid();
         DrawRooms();
         DrawSteps();
+        DrawLevelBelow();
+        DrawStairs();
         DrawWalls();
         foreach (var opening in Context.Level.Openings) DrawOpening(OpeningPlacement.Frame(Context.Level, opening), opening, WallFill);
         DrawZoneLabels();
         DrawRoomLabels();
         DrawWarnings();
+        DrawStairLabels();
         Tool?.Draw();
     }
 
@@ -314,10 +319,56 @@ public partial class FloorPlanView : Control
         RenderingServer.CanvasItemAddTriangleArray(GetCanvasItem(), indices, points, colors);
     }
 
+    /// <summary>The level below, pale: its walls as outlines, and the stairs coming up as an opening in this floor.</summary>
+    private void DrawLevelBelow()
+    {
+        if (Context.LevelBelowOutlines is not { } below) return;
+        var ghost = WallFill with { A = 0.28f };
+        foreach (var polygon in below.Walls.Values.Concat(below.Hubs.Values)) OutlinePolygon(polygon, ghost, 1);
+        foreach (var hole in Context.FloorHoles)
+        {
+            FillPolygon(hole, Background);
+            var points = hole.Select(ToScreen).Append(ToScreen(hole[0])).ToArray();
+            for (var i = 0; i + 1 < points.Length; i++) DrawDashedLine(points[i], points[i + 1], StepLine, 1.5f, 6);
+        }
+        foreach (var hole in Context.FloorHoles)
+            DrawLabel(ToScreen(Polygons.InteriorPoint([hole])), $"Treppe von {Context.LevelBelow!.Name}", StepLine);
+    }
+
+    private void DrawStairs()
+    {
+        foreach (var stair in Context.Stairs)
+        {
+            foreach (var path in stair.Footprint) FillPolygon(path, StairFill);
+            foreach (var step in stair.Steps) OutlinePolygon(step.Polygon, StepLine, step.IsLanding ? 1.5f : 1);
+            // Walking line with an arrow pointing up the stair.
+            var line = stair.Stair.Path.Select(p => ToScreen(p)).ToArray();
+            DrawPolyline(line, LabelText, 1.5f, true);
+            DrawCircle(line[0], 3, LabelText);
+            var tip = line[^1];
+            var dir = (tip - line[^2]).Normalized();
+            DrawColoredPolygon([tip, tip - dir * 12 + dir.Orthogonal() * 6, tip - dir * 12 - dir.Orthogonal() * 6], LabelText);
+        }
+    }
+
+    private void DrawStairLabels()
+    {
+        foreach (var stair in Context.Stairs)
+        {
+            var mid = stair.Stair.Path[0].ToPointD() + (stair.Stair.Path[1] - stair.Stair.Path[0]).ToPointD() * 0.5;
+            var text = $"{stair.Risers} × {stair.RiserHeight:0} mm";
+            var selected = stair.Stair.Id == Context.SelectedStairId;
+            DrawLabel(ToScreen(mid) + new Vector2(0, -16), text, stair.Warning is not null ? Warning : selected ? Accent : StepLine);
+            if (stair.Warning is not null && selected) DrawLabel(ToScreen(mid) + new Vector2(0, 12), stair.Warning, Warning);
+        }
+    }
+
     private void DrawWalls()
     {
-        foreach (var polygon in Context.Outlines.Walls.Values) FillPolygon(polygon, WallFill);
-        foreach (var hub in Context.Outlines.Hubs.Values) FillPolygon(hub, WallFill);
+        foreach (var wall in Context.Level.Walls)
+            if (Context.Outlines.Walls.TryGetValue(wall.Id, out var polygon)) FillPolygon(polygon, wall.LoadBearing ? WallFill : PartitionFill);
+        foreach (var (nodeId, hub) in Context.Outlines.Hubs)
+            FillPolygon(hub, Context.Level.WallsAt(nodeId).Any(w => w.LoadBearing) ? WallFill : PartitionFill);
     }
 
     /// <summary>

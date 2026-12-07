@@ -32,11 +32,21 @@ IDs sind kurze Strings (`"w_8f3a"`), stabil über Speichern/Laden.
 | elevation | int mm | Höhe der Rohdecke über Null |
 | wallHeight | int mm | Standard-Wandhöhe (2500) |
 | slabThickness | int mm | Deckenstärke zum nächsten Geschoss (200) |
+| stairs[] | Stair | Treppen, die von diesem Geschoss ins nächste darüber führen (ab M6, optional) |
+
+- Die Liste `levels[]` ist von unten nach oben sortiert. Geschosse **stapeln sich** (M6): Ändert ein Command
+  Wandhöhe oder Deckenstärke, werden alle darüberliegenden neu gesetzt:
+  `elevation(n+1) = elevation(n) + wallHeight(n) + slabThickness(n)`. Beim Laden bleiben gespeicherte Werte unverändert.
+- Ein neues Geschoss kommt immer oben drauf (Name OG, 2. OG, …) und übernimmt die **tragenden Wände** des
+  Geschosses darunter (gleiche Dicke, ohne Öffnungen; kollineare Teilstücke werden wieder zu einer Wand).
+  Alles andere wird neu gezeichnet. Löschen nimmt das Geschoss mit Inhalt weg; das letzte bleibt.
 
 ## WallNode, Wall
 
 - `WallNode { id, x, y }`
-- `Wall { id, a, b, thickness, height? }`, `a`/`b` sind Knoten-IDs, `height` null = Level-Standard.
+- `Wall { id, a, b, thickness, height?, loadBearing }`, `a`/`b` sind Knoten-IDs, `height` null = Level-Standard.
+  `loadBearing` (ab M6, fehlt = `false`): tragende Wand, wird dunkler gezeichnet und in neue Geschosse übernommen.
+  Neue Wände sind standardmäßig tragend; die Vorgabe „11,5 cm innen“ schaltet das für neue Wände ab.
 - Die Wandachse liegt mittig. Wandkörper werden an Knoten verschnitten (Gehrung bei 2 Wänden; ab 3 Wänden füllt ein
   Knotenpolygon den Stoß, siehe `Geometry/WallOutlines`).
 - Invarianten: keine zwei Knoten an derselben Position, keine Wand der Länge 0, Wände kreuzen sich nur an Knoten
@@ -115,10 +125,19 @@ Daraus zeichnet die App den Grundriss und der `LevelMesher` die 3D-Böden.
   Seite innen, also werden die Stufen in die Zone hineingebaut.
 - Split-Level: Hälfte des Raums +600 mm mit `edgeStyle = wall`, plus separate Treppenzone.
 
-## Stairs (später, Meilenstein 6)
+## Stairs (Treppen, M6)
 
-Verbindung zwischen Geschossen: `Stair { id, fromLevel, toLevel, path (Polylinie), width, kind (straight|L|U) }`.
-Schneidet automatisch eine Deckenöffnung ins obere Geschoss.
+`Stair { id, path: [ {x,y} … ], width }`, gespeichert im **unteren** Geschoss; sie führt immer ins Geschoss direkt
+darüber und überwindet `wallHeight + slabThickness` des unteren Geschosses.
+- `path` = Lauflinie vom Antritt bis zur Austrittskante: 2 Punkte = gerade, 3 = L, 4 = U (oder Z).
+  Knicke nur rechtwinklig; jeder Knick ist ein quadratisches Podest von `width` × `width`, mittig auf dem Knickpunkt.
+  Die Form (gerade/L/U) wird aus der Punktzahl abgeleitet, nicht gespeichert.
+- Stufen (`Geometry/StairLayout`): Ein Lauf der Länge r (Segment minus halbe Podestbreite an jedem Knick) bekommt
+  `round(r / tread)` gleich tiefe Auftritte (mindestens einen), jedes Podest zählt als eine Stufe. Steigungen
+  `n = Auftritte + Podeste + 1`, Steigungshöhe `Höhe / n`. Ist sie größer als `maxRiser`, gibt es eine Warnung
+  („Treppe zu kurz“). Das Werkzeug wählt die Länge des letzten Laufs so, dass sie passt.
+- Der Treppengrundriss schneidet die Decke des unteren Geschosses und den Fußboden des oberen aus
+  (Deckenöffnung; vereinfachend über die ganze Treppe).
 
 ## Dateiformat
 

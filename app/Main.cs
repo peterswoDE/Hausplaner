@@ -15,6 +15,7 @@ public partial class Main : Control
     private FloorPlanView _view = null!;
     private HouseView3D _view3D = null!;
     private Toolbar _toolbar = null!;
+    private LevelBar _levelBar = null!;
     private PropertiesPanel _panel = null!;
     private ProjectFiles _files = null!;
     private Label _status = null!;
@@ -30,6 +31,10 @@ public partial class Main : Control
         root.SetAnchorsPreset(LayoutPreset.FullRect);
         root.AddThemeConstantOverride("separation", 0);
         AddChild(root);
+
+        _levelBar = new LevelBar();
+        _levelBar.Init(_context);
+        root.AddChild(_levelBar);
 
         var columns = new HBoxContainer { SizeFlagsVertical = SizeFlags.ExpandFill };
         columns.AddThemeConstantOverride("separation", 0);
@@ -66,6 +71,7 @@ public partial class Main : Control
         _tools[ToolKind.Zone] = new ZoneTool(_view, _context);
         _tools[ToolKind.Door] = new OpeningTool(_view, _context, OpeningKind.Door);
         _tools[ToolKind.Window] = new OpeningTool(_view, _context, OpeningKind.Window);
+        _tools[ToolKind.Stair] = new StairTool(_view, _context);
 
         _toolbar.ToolRequested += SetTool;
         _toolbar.UndoRequested += () => _context.Stack.Undo();
@@ -79,6 +85,13 @@ public partial class Main : Control
         _context.SelectionChanged += UpdateStatus;
         _context.FileStateChanged += UpdateTitle;
         _context.ProjectReplaced += _view.FitToContent;
+        _context.LevelChanged += () =>
+        {
+            _tools[_activeTool].Cancel();
+            _view.QueueRedraw();
+            UpdateStatus();
+        };
+        _levelBar.CutAwayToggled += on => _view3D.CutAway = on;
         _view.CursorMoved += UpdateStatus;
 
         SetTool(ToolKind.Wall);
@@ -92,6 +105,14 @@ public partial class Main : Control
     }
 
     private bool Is3D => _view3D.Visible;
+
+    /// <summary>Bild↑ / Bild↓: the level above / below becomes active.</summary>
+    private void SwitchLevel(int step)
+    {
+        var levels = _context.Project.Levels;
+        var i = levels.ToList().FindIndex(l => l.Id == _context.LevelId) + step;
+        if (i >= 0 && i < levels.Count) _context.SetLevel(levels[i].Id);
+    }
 
     /// <summary>Tab: floor plan ↔ 3D. The 3D view rebuilds changed levels when it becomes visible.</summary>
     private void ToggleView()
@@ -200,6 +221,12 @@ public partial class Main : Control
                 break;
             case Key.P when !key.CtrlPressed && !key.Echo:
                 SetTool(ToolKind.Zone);
+                break;
+            case Key.T when !key.CtrlPressed && !key.Echo:
+                SetTool(ToolKind.Stair);
+                break;
+            case Key.Pageup or Key.Pagedown when !key.Echo:
+                SwitchLevel(key.Keycode == Key.Pageup ? 1 : -1);
                 break;
             case Key.D when !key.CtrlPressed && !key.Echo:
                 SetTool(ToolKind.Door);

@@ -17,7 +17,11 @@
   geschlossenes Türblatt bündig zur Aufschlagseite (`frame`, `door`). Durchgang: nur das Loch.
   Meshes: `{Geschoss}_Fenster_{id}_Rahmen/_Glas`, `{Geschoss}_Tuer_{id}_Zarge/_Blatt`.
 - Materialschlüssel kommen aus dem Core (`MeshData.MaterialKey`), die App ordnet sie Godot-Materialien zu.
-- „Dach ab“: Wände oberhalb einer Schnitthöhe ausblenden oder Geschosse darüber verstecken (Puppenhaus-Ansicht).
+- „Dach ab“ (M6, Schalter in der Geschossleiste): blendet alle Geschosse über dem aktiven und dessen Decke aus
+  (Puppenhaus-Ansicht). Später evtl. zusätzlich eine Schnitthöhe für Wände.
+- Geschosse (M6): Jedes Geschoss mit einem Geschoss darüber bekommt eine Decke `{Geschoss}_Decke` (Material `slab`)
+  über seinem Umriss, von Wandoberkante bis 5 mm unter den Fußboden darüber, mit den Treppen ausgeschnitten.
+  Treppen sind massiv: jede Stufe ein Block vom Fußboden bis zu ihrer Höhe, `{Geschoss}_Treppe_{id}` (Material `stair`).
 
 ## Stufe 2 – Export für Blender
 - Godot `GLTFDocument` + `GLTFState`: aktuelle 3D-Szene als `.glb` speichern.

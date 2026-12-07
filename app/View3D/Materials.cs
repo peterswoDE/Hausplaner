@@ -21,6 +21,8 @@ public static class Materials
         [MaterialKeys.Frame] = ("fbfbf8", 0.45f),    // white frames
         [MaterialKeys.DoorLeaf] = ("ece6da", 0.55f),
         [MaterialKeys.Glass] = ("bcd6e4", 0.05f),
+        [MaterialKeys.Slab] = ("e9e7e2", 0.9f),
+        [MaterialKeys.Stair] = ("c49a63", 0.6f),   // oak
     };
 
     public static Material Get(string key)

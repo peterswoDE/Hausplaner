@@ -10,17 +10,29 @@ public sealed class EditorContext
     private WallFootprint? _outlines;
     private IReadOnlyList<Room>? _rooms;
     private IReadOnlyList<RoomFloor>? _floors;
+    private IReadOnlyList<PointD[]>? _floorHoles;
+    private IReadOnlyList<StairGeometry>? _stairs;
+    private WallFootprint? _belowOutlines;
     private ICommand? _heightCommand;
 
     public EditorContext(Project project)
     {
         Project = project;
         LevelId = project.Levels[0].Id;
-        Stack.Changed += _ =>
+        Stack.Changed += change =>
         {
-            _outlines = null;
-            _rooms = null;
-            _floors = null;
+            InvalidateCaches();
+            _belowOutlines = null;
+            if (change.LevelId is { } changed && changed != LevelId && Project.Levels.Any(l => l.Id == changed))
+            {
+                LevelId = changed; // undo/redo on another level: show that level
+                LevelChanged?.Invoke();
+            }
+            if (!Project.Levels.Any(l => l.Id == LevelId)) // the active level was deleted (or its creation undone)
+            {
+                LevelId = Project.Levels[0].Id;
+                LevelChanged?.Invoke();
+            }
             IsDirty = true;
             ValidateSelection();
             ModelChanged?.Invoke();
@@ -48,6 +60,10 @@ public sealed class EditorContext
 
     public string? SelectedOpeningId { get; private set; }
 
+    public string? SelectedStairId { get; private set; }
+
+    public Stair? SelectedStair => SelectedStairId is { } id ? Level.FindStair(id) : null;
+
     public Opening? SelectedOpening => SelectedOpeningId is { } id ? Level.FindOpening(id) : null;
 
     public FloorZone? SelectedZone => SelectedZoneId is { } id ? Level.FloorZones.FirstOrDefault(z => z.Id == id) : null;
@@ -56,6 +72,25 @@ public sealed class EditorContext
 
     /// <summary>Thickness for new walls (mm).</summary>
     public int WallThickness { get; set; } = Wall.DefaultExteriorThickness;
+
+    /// <summary>New walls are load-bearing (default for the 24 cm exterior preset).</summary>
+    public bool NewWallLoadBearing { get; set; } = true;
+
+    /// <summary>Width for new stairs (mm).</summary>
+    public int StairWidth { get; set; } = Stair.DefaultWidth;
+
+    /// <summary>The level below the active one (shown pale in the floor plan), or null.</summary>
+    public Level? LevelBelow => Project.LevelBelow(Level);
+
+    /// <summary>Cached wall footprints of the level below (drawn pale), or null if there is none.</summary>
+    public WallFootprint? LevelBelowOutlines => LevelBelow is { } below ? _belowOutlines ??= WallOutlines.Compute(below) : null;
+
+    /// <summary>Cached openings in the active level's floor (stairs coming up from below).</summary>
+    public IReadOnlyList<PointD[]> FloorHoles => _floorHoles ??= StairLayout.FloorHoles(Project, Level);
+
+    /// <summary>Cached geometry of the active level's stairs.</summary>
+    public IReadOnlyList<StairGeometry> Stairs =>
+        _stairs ??= Level.Stairs.Select(s => StairLayout.Compute(s, Level, Project.Settings)).ToList();
 
     /// <summary>Height offset for new floor zones (mm).</summary>
     public int NewZoneHeight { get; set; } = 170;
@@ -67,9 +102,12 @@ public sealed class EditorContext
     public IReadOnlyList<Room> Rooms => _rooms ??= RoomDetection.Detect(Level, Outlines);
 
     /// <summary>Cached floor layouts (heights, steps, warnings) per room.</summary>
-    public IReadOnlyList<RoomFloor> Floors => _floors ??= FloorLayout.ComputeAll(Rooms, Level, Project.Settings);
+    public IReadOnlyList<RoomFloor> Floors => _floors ??= FloorLayout.ComputeAll(Rooms, Level, Project.Settings, FloorHoles);
 
     public event Action? ModelChanged;
+
+    /// <summary>Raised after the active level changed.</summary>
+    public event Action? LevelChanged;
     public event Action? SelectionChanged;
     public event Action? FileStateChanged;
 
@@ -83,11 +121,33 @@ public sealed class EditorContext
     {
         Project = project;
         LevelId = project.Levels[0].Id;
+        InvalidateCaches();
         FilePath = filePath;
         Select(null, null);
         Stack.Clear(); // raises ModelChanged
         MarkSaved(filePath);
+        LevelChanged?.Invoke();
         ProjectReplaced?.Invoke();
+    }
+
+    /// <summary>Makes another level the active one (level bar, Bild↑/Bild↓).</summary>
+    public void SetLevel(string levelId)
+    {
+        if (levelId == LevelId || !Project.Levels.Any(l => l.Id == levelId)) return;
+        LevelId = levelId;
+        InvalidateCaches();
+        Select(null, null);
+        LevelChanged?.Invoke();
+    }
+
+    private void InvalidateCaches()
+    {
+        _outlines = null;
+        _rooms = null;
+        _floors = null;
+        _floorHoles = null;
+        _stairs = null;
+        _belowOutlines = null;
     }
 
     public void MarkSaved(string? filePath)
@@ -97,11 +157,13 @@ public sealed class EditorContext
         FileStateChanged?.Invoke();
     }
 
-    public void Select(string? nodeId, string? wallId, PointD? roomPoint = null, string? zoneId = null, string? openingId = null)
+    public void Select(string? nodeId, string? wallId, PointD? roomPoint = null, string? zoneId = null, string? openingId = null,
+        string? stairId = null)
     {
         if (SelectedNodeId == nodeId && SelectedWallId == wallId && SelectedRoomPoint == roomPoint && SelectedZoneId == zoneId
-            && SelectedOpeningId == openingId) return;
+            && SelectedOpeningId == openingId && SelectedStairId == stairId) return;
         SelectedOpeningId = openingId;
+        SelectedStairId = stairId;
         SelectedNodeId = nodeId;
         SelectedWallId = wallId;
         SelectedRoomPoint = roomPoint;
@@ -114,12 +176,14 @@ public sealed class EditorContext
 
     public void DeleteSelection()
     {
-        if (SelectedWallId is null && SelectedNodeId is null && SelectedZoneId is null && SelectedOpeningId is null) return;
+        if (SelectedWallId is null && SelectedNodeId is null && SelectedZoneId is null && SelectedOpeningId is null
+            && SelectedStairId is null) return;
         Execute(new DeleteElementsCommand(Project, LevelId,
             SelectedWallId is null ? [] : [SelectedWallId],
             SelectedNodeId is null ? [] : [SelectedNodeId],
             SelectedZoneId is null ? [] : [SelectedZoneId],
-            SelectedOpeningId is null ? [] : [SelectedOpeningId]));
+            SelectedOpeningId is null ? [] : [SelectedOpeningId],
+            SelectedStairId is null ? [] : [SelectedStairId]));
     }
 
     /// <summary>
@@ -151,8 +215,9 @@ public sealed class EditorContext
         var room = SelectedRoom is not null ? SelectedRoomPoint : null;
         var zone = SelectedZone is not null ? SelectedZoneId : null;
         var opening = SelectedOpening is not null ? SelectedOpeningId : null;
+        var stair = SelectedStair is not null ? SelectedStairId : null;
         var heightCommand = _heightCommand;
-        Select(node, wall, room, zone, opening);
+        Select(node, wall, room, zone, opening, stair);
         _heightCommand = heightCommand; // a height change must not end the wheel merge
     }
 }

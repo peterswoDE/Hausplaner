@@ -28,6 +28,14 @@ public partial class PropertiesPanel : PanelContainer
     private Label _openingSillLabel = null!;
     private SpinBox _openingSill = null!;
     private HBoxContainer _doorButtons = null!;
+    private CheckBox _loadBearing = null!;
+    private VBoxContainer _stairBox = null!;
+    private SpinBox _stairWidth = null!;
+    private VBoxContainer _levelBox = null!;
+    private LineEdit _levelName = null!;
+    private SpinBox _levelWallHeight = null!;
+    private SpinBox _levelSlab = null!;
+    private Button _levelDelete = null!;
     private bool _updating;
 
     public void Init(EditorContext context)
@@ -35,6 +43,7 @@ public partial class PropertiesPanel : PanelContainer
         _context = context;
         context.SelectionChanged += Refresh;
         context.ModelChanged += Refresh;
+        context.LevelChanged += Refresh;
     }
 
     public override void _Ready()
@@ -108,8 +117,41 @@ public partial class PropertiesPanel : PanelContainer
         _thicknessBox.AddChild(_thickness);
         var presets = new HBoxContainer();
         _thicknessBox.AddChild(presets);
-        presets.AddChild(Preset("24 cm außen", Wall.DefaultExteriorThickness));
-        presets.AddChild(Preset("11,5 cm innen", Wall.DefaultInteriorThickness));
+        presets.AddChild(Preset("24 cm außen", Wall.DefaultExteriorThickness, loadBearing: true));
+        presets.AddChild(Preset("11,5 cm innen", Wall.DefaultInteriorThickness, loadBearing: false));
+        _loadBearing = new CheckBox
+        {
+            Text = "Tragende Wand", FocusMode = FocusModeEnum.None,
+            TooltipText = "Tragende Wände werden dunkel gezeichnet und beim Anlegen eines Geschosses darüber übernommen.",
+        };
+        _loadBearing.Toggled += OnLoadBearingToggled;
+        _thicknessBox.AddChild(_loadBearing);
+
+        _stairBox = new VBoxContainer();
+        box.AddChild(_stairBox);
+        _stairBox.AddChild(new Label { Text = "Breite" });
+        _stairWidth = new SpinBox { MinValue = StairLayout.MinWidth, MaxValue = 3000, Step = 10, Suffix = "mm" };
+        _stairWidth.ValueChanged += OnStairWidthChanged;
+        _stairBox.AddChild(_stairWidth);
+
+        _levelBox = new VBoxContainer();
+        box.AddChild(_levelBox);
+        _levelBox.AddChild(new Label { Text = "Geschossname" });
+        _levelName = new LineEdit { SelectAllOnFocus = true };
+        _levelName.TextSubmitted += _ => { CommitLevelName(); _levelName.ReleaseFocus(); };
+        _levelName.FocusExited += CommitLevelName;
+        _levelBox.AddChild(_levelName);
+        _levelBox.AddChild(new Label { Text = "Raumhöhe (Wandhöhe)" });
+        _levelWallHeight = new SpinBox { MinValue = 1800, MaxValue = 6000, Step = 10, Suffix = "mm" };
+        _levelWallHeight.ValueChanged += v => SetLevel(wallHeight: (int)Math.Round(v));
+        _levelBox.AddChild(_levelWallHeight);
+        _levelBox.AddChild(new Label { Text = "Deckenstärke" });
+        _levelSlab = new SpinBox { MinValue = 0, MaxValue = 600, Step = 10, Suffix = "mm" };
+        _levelSlab.ValueChanged += v => SetLevel(slab: (int)Math.Round(v));
+        _levelBox.AddChild(_levelSlab);
+        _levelDelete = new Button { Text = "Geschoss löschen", FocusMode = FocusModeEnum.None };
+        _levelDelete.Pressed += () => _context.Execute(new DeleteLevelCommand(_context.Project, _context.LevelId));
+        _levelBox.AddChild(_levelDelete);
 
         Refresh();
     }
@@ -120,11 +162,50 @@ public partial class PropertiesPanel : PanelContainer
         if (_roomBox.Visible) _roomName.GrabFocus();
     }
 
-    private Button Preset(string text, int value)
+    private Button Preset(string text, int value, bool loadBearing)
     {
         var b = new Button { Text = text, FocusMode = FocusModeEnum.None, SizeFlagsHorizontal = SizeFlags.ExpandFill };
-        b.Pressed += () => _thickness.Value = value;
+        b.Pressed += () =>
+        {
+            _thickness.Value = value;
+            if (_context.SelectedWallId is null) _loadBearing.ButtonPressed = loadBearing; // defaults for new walls
+        };
         return b;
+    }
+
+    private void OnLoadBearingToggled(bool on)
+    {
+        if (_updating) return;
+        if (_context.SelectedWallId is { } wallId)
+            _context.Execute(new SetWallLoadBearingCommand(_context.Project, _context.LevelId, [wallId], on));
+        else
+            _context.NewWallLoadBearing = on;
+    }
+
+    private void OnStairWidthChanged(double value)
+    {
+        if (_updating) return;
+        var width = (int)Math.Round(value);
+        if (_context.SelectedStairId is { } id)
+        {
+            if (!_context.Stack.Execute(new EditStairCommand(_context.Project, _context.LevelId, id, width: width))) Refresh();
+        }
+        else
+        {
+            _context.StairWidth = width;
+        }
+    }
+
+    private void SetLevel(int? wallHeight = null, int? slab = null)
+    {
+        if (_updating) return;
+        _context.Execute(new SetLevelCommand(_context.Project, _context.LevelId, wallHeight: wallHeight, slabThickness: slab));
+    }
+
+    private void CommitLevelName()
+    {
+        if (_updating || _levelName.Text.Trim() == _context.Level.Name || _levelName.Text.Trim().Length == 0) return;
+        _context.Execute(new SetLevelCommand(_context.Project, _context.LevelId, name: _levelName.Text));
     }
 
     private void Refresh()
@@ -135,9 +216,13 @@ public partial class PropertiesPanel : PanelContainer
         _roomBox.Visible = false;
         _zoneBox.Visible = false;
         _openingBox.Visible = false;
+        _stairBox.Visible = false;
+        _levelBox.Visible = false;
         _thicknessBox.Visible = true;
         _thicknessLabel.Text = "Wanddicke für neue Wände";
         _thickness.Value = _context.WallThickness;
+        _loadBearing.ButtonPressed = _context.NewWallLoadBearing;
+        _stairWidth.Value = _context.StairWidth;
 
         if (_context.SelectedWallId is { } wallId && level.FindWall(wallId) is { } wall)
         {
@@ -147,6 +232,17 @@ public partial class PropertiesPanel : PanelContainer
             _info.Text = $"Länge: {Format.Metres((a - b).Length)}";
             _thicknessLabel.Text = "Dicke";
             _thickness.Value = wall.Thickness;
+            _loadBearing.ButtonPressed = wall.LoadBearing;
+        }
+        else if (_context.Stairs.FirstOrDefault(s => s.Stair.Id == _context.SelectedStairId) is { } stair)
+        {
+            _title.Text = stair.Stair.Path.Count switch { 2 => "Treppe (gerade)", 3 => "Treppe (L)", _ => "Treppe (U)" };
+            _stairBox.Visible = true;
+            _thicknessBox.Visible = false;
+            _stairWidth.Value = stair.Stair.Width;
+            var target = _context.Project.LevelAbove(level)?.Name ?? "(noch kein Geschoss darüber)";
+            _info.Text = $"Nach: {target}\n{stair.Risers} Steigungen à {stair.RiserHeight:0} mm\nHöhe: {Format.Metres(stair.ClimbHeight)}"
+                + (stair.Warning is { } warning ? $"\n⚠ {warning}" : "");
         }
         else if (_context.SelectedNodeId is { } nodeId && level.FindNode(nodeId) is { } node)
         {
@@ -201,7 +297,13 @@ public partial class PropertiesPanel : PanelContainer
             var rooms = _context.Rooms;
             _title.Text = "Grundriss";
             _info.Text = $"{level.Name}: {level.Walls.Count} Wände, {rooms.Count} Räume\n"
-                + $"Wohnfläche: {Format.SquareMetres(rooms.Sum(r => r.Area))}";
+                + $"Wohnfläche: {Format.SquareMetres(rooms.Sum(r => r.Area))}\n"
+                + $"Fußboden auf {Format.Metres(level.Elevation)}";
+            _levelBox.Visible = true;
+            if (!_levelName.HasFocus()) _levelName.Text = level.Name;
+            _levelWallHeight.Value = level.WallHeight;
+            _levelSlab.Value = level.SlabThickness;
+            _levelDelete.Disabled = _context.Project.Levels.Count <= 1;
         }
         _updating = false;
     }

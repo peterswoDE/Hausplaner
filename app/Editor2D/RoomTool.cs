@@ -58,7 +58,7 @@ public sealed class RoomTool(FloorPlanView view, EditorContext context) : ITool
     private void Finish(Point2 p)
     {
         if (_corner is { } c && c.X != p.X && c.Y != p.Y)
-            context.Execute(new AddRectangleCommand(context.Project, context.LevelId, c, p, context.WallThickness));
+            context.Execute(new AddRectangleCommand(context.Project, context.LevelId, c, p, context.WallThickness, context.NewWallLoadBearing));
         _corner = null;
         _dragging = false;
     }
