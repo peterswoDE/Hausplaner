@@ -97,7 +97,7 @@ public class WallOutlinesTests
         plan.Wall(0, 0, 1000, 0, 200);
         plan.Wall(0, 0, 0, 1000, 200);
 
-        Assert.Empty(WallOutlines.Compute(plan.Level).Hubs);
+        Assert.Empty(WallOutlines.Compute(plan.Level).Hubs.Values);
     }
 
     [Fact]
@@ -107,7 +107,7 @@ public class WallOutlinesTests
         plan.Wall(-1000, 0, 1000, 0, 200);
         plan.Wall(0, 0, 0, 1000, 100);
 
-        var hub = Assert.Single(WallOutlines.Compute(plan.Level).Hubs);
+        var hub = Assert.Single(WallOutlines.Compute(plan.Level).Hubs.Values);
 
         Assert.True(SignedArea(hub) > 0);
         // Hub reaches the through wall's far face and spans the stem's width on the near face.
@@ -123,7 +123,7 @@ public class WallOutlinesTests
         plan.Wall(-1000, 0, 1000, 0, 200);
         plan.Wall(0, -1000, 0, 1000, 200);
 
-        var hub = Assert.Single(WallOutlines.Compute(plan.Level).Hubs);
+        var hub = Assert.Single(WallOutlines.Compute(plan.Level).Hubs.Values);
         Assert.True(SignedArea(hub) > 0);
     }
 }

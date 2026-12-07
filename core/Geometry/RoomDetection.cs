@@ -52,7 +52,7 @@ public static class RoomDetection
             container?.Holes.Add(outer.Polygon);
         }
 
-        var walls = new CPathsD(footprint.Walls.Values.Select(ToPath).Concat(footprint.Hubs.Select(ToPath)));
+        var walls = new CPathsD(footprint.Walls.Values.Select(ToPath).Concat(footprint.Hubs.Values.Select(ToPath)));
         var result = new List<Room>();
         var unusedInfos = level.RoomInfos.ToList();
         foreach (var face in rooms)
@@ -130,11 +130,7 @@ public static class RoomDetection
         }
     }
 
-    private static PointD[] Triangulate(CPathsD floor)
-    {
-        if (Clipper.Triangulate(floor, 2, out var triangles, true) != TriangulateResult.success) return [];
-        return triangles.SelectMany(t => t.Select(p => new PointD(p.x, p.y))).ToArray();
-    }
+    private static PointD[] Triangulate(CPathsD floor) => Triangulation.Triangulate(floor.Select(FromPath).ToList());
 
     private static CPathD ToPath(PointD[] polygon) => new(polygon.Select(p => new CPointD(p.X, p.Y)));
     private static PointD[] FromPath(CPathD path) => path.Select(p => new PointD(p.x, p.y)).ToArray();

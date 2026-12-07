@@ -255,7 +255,7 @@ public partial class FloorPlanView : Control
     private void DrawWalls()
     {
         foreach (var polygon in Context.Outlines.Walls.Values) FillPolygon(polygon, WallFill);
-        foreach (var hub in Context.Outlines.Hubs) FillPolygon(hub, WallFill);
+        foreach (var hub in Context.Outlines.Hubs.Values) FillPolygon(hub, WallFill);
     }
 
     public void FillPolygon(IReadOnlyList<PointD> polygon, Color color)

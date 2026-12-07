@@ -9,8 +9,8 @@ namespace Hausplaner.Core.Geometry;
 /// joint, so T- and X-junctions look like one solid wall body.
 /// </summary>
 /// <param name="Walls">Wall id → counter-clockwise polygon (4 corners) in mm.</param>
-/// <param name="Hubs">Counter-clockwise joint polygons at nodes; drawn/meshed together with the walls.</param>
-public sealed record WallFootprint(IReadOnlyDictionary<string, PointD[]> Walls, IReadOnlyList<PointD[]> Hubs);
+/// <param name="Hubs">Node id → counter-clockwise joint polygon; drawn/meshed together with the walls.</param>
+public sealed record WallFootprint(IReadOnlyDictionary<string, PointD[]> Walls, IReadOnlyDictionary<string, PointD[]> Hubs);
 
 /// <summary>Computes <see cref="WallFootprint"/>s.</summary>
 public static class WallOutlines
@@ -33,7 +33,7 @@ public static class WallOutlines
 
         // (wall id, at A) → corners on the left/right side of the outgoing direction
         var corners = new Dictionary<(string, bool), (PointD Left, PointD Right)>();
-        var hubs = new List<PointD[]>();
+        var hubs = new Dictionary<string, PointD[]>();
         foreach (var (nodeId, list) in ends)
         {
             var p = positions[nodeId];
@@ -63,7 +63,7 @@ public static class WallOutlines
             for (var i = 0; i < list.Count; i++)
                 corners[(list[i].Wall.Id, list[i].AtA)] = (left[i], right[i]);
 
-            if (list.Count > 1 && Hub(right, left) is { } hub) hubs.Add(hub);
+            if (list.Count > 1 && Hub(right, left) is { } hub) hubs[nodeId] = hub;
         }
 
         var result = new Dictionary<string, PointD[]>();
