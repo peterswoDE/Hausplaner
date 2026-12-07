@@ -16,6 +16,7 @@ public sealed class AddOpeningCommand(
     {
         OpeningKind.Door => "Tür einsetzen",
         OpeningKind.Window => "Fenster einsetzen",
+        OpeningKind.Gate => "Tor einsetzen",
         _ => "Durchgang einsetzen",
     };
 

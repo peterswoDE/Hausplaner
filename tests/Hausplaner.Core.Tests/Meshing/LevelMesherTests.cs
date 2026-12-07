@@ -275,6 +275,26 @@ public class LevelMesherTests
     }
 
     [Fact]
+    public void Gate_HasPanelsOutsideTheWallOnItsSide_AndAFullHoleInTheWall()
+    {
+        var plan = new Plan();
+        plan.Wall(0, 0, 6000, 0, 240);
+        plan.Stack.Execute(new AddOpeningCommand(plan.Project, plan.Level.Id, plan.Level.Walls[0].Id, Hausplaner.Core.Model.OpeningKind.Gate,
+            3000, 2500, 2125, 0));
+
+        var meshes = Build(plan);
+
+        var wall = meshes.Single(m => m.MaterialKey == MaterialKeys.Wall);
+        AssertWellFormed(wall);
+        Assert.Equal(6 * 2.5 - 2.5 * 2.125, AreaFacing(wall, new Vec3(0, 0, 1)), 3);
+        var panels = meshes.Single(m => m.MaterialKey == MaterialKeys.Gate);
+        AssertWellFormed(panels);
+        Assert.All(panels.Positions, p => Assert.InRange(p.Z, -0.12f - 0.04f - 1e-4f, -0.12f + 1e-4f));
+        Assert.All(panels.Positions, p => Assert.InRange(p.X, 1.7f, 4.3f));
+        Assert.DoesNotContain(meshes, m => m.MaterialKey is MaterialKeys.DoorLeaf);
+    }
+
+    [Fact]
     public void Passage_HasNoFrame_AndDoorInCornerRoom_IsWellFormed()
     {
         var plan = new Plan();

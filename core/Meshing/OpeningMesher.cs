@@ -5,7 +5,8 @@ namespace Hausplaner.Core.Meshing;
 
 /// <summary>
 /// Simple frames for openings (docs/06-rendering.md): windows get a frame and a glass pane in the middle of the wall,
-/// doors a frame around the full wall thickness and a closed leaf; passages stay empty.
+/// doors a frame around the full wall thickness and a closed leaf, garage doors (gates) closed horizontal panels behind
+/// the opening; passages stay empty.
 /// </summary>
 public static class OpeningMesher
 {
@@ -13,6 +14,8 @@ public static class OpeningMesher
     public const double WindowDepth = 70;  // mm
     public const double LeafThickness = 40;
     public const double FloorGap = 10;     // mm under the door leaf
+    public const double GatePanelHeight = 500; // mm, sections of a garage door
+    public const double GateGroove = 12;   // mm between sections
 
     public static IReadOnlyList<MeshData> Build(Level level, Opening opening, double baseMm, double wallTopMm)
     {
@@ -55,6 +58,26 @@ public static class OpeningMesher
                 var leaf = new MeshBuilder($"{level.Name}_Tuer_{opening.Id}_Blatt", MaterialKeys.DoorLeaf);
                 leaf.Box(origin, f.Direction, f.Normal, u0 + w, u1 - w, l0, l1, v0 + FloorGap, v1 - w);
                 result.Add(leaf.Build());
+                break;
+            }
+            case OpeningKind.Gate:
+            {
+                // Sectional door: closed panels flush with the inner face (the side the gate "opens" to, like a door's
+                // swing side), slightly wider and higher than the opening, with grooves between the sections.
+                var side = opening.Flip ? -1 : 1;
+                var face = side * (f.Thickness / 2);
+                var (l0, l1) = side > 0 ? (face, face + LeafThickness) : (face - LeafThickness, face);
+                var panels = new MeshBuilder($"{level.Name}_Tor_{opening.Id}_Paneele", MaterialKeys.Gate);
+                var top = v1 + 50;
+                var sections = Math.Max(1, (int)Math.Round((top - v0) / GatePanelHeight));
+                var height = (top - v0) / sections;
+                for (var i = 0; i < sections; i++)
+                {
+                    var b0 = v0 + i * height + (i == 0 ? 0 : GateGroove / 2);
+                    var b1 = v0 + (i + 1) * height - (i == sections - 1 ? 0 : GateGroove / 2);
+                    panels.Box(origin, f.Direction, f.Normal, u0 - 50, u1 + 50, l0, l1, b0, b1);
+                }
+                result.Add(panels.Build());
                 break;
             }
         }

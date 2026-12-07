@@ -4,14 +4,16 @@ using Hausplaner.Core.Model;
 namespace Hausplaner.Core.Commands;
 
 /// <summary>Adds a straight wall; it connects to existing nodes and splits walls it touches or crosses.</summary>
-public sealed class AddWallCommand(Project project, string levelId, Point2 start, Point2 end, int thickness, bool loadBearing = false)
+public sealed class AddWallCommand(Project project, string levelId, Point2 start, Point2 end, int thickness, bool loadBearing = false,
+    WallAlign align = WallAlign.Center)
     : LevelEditCommand(project, levelId)
 {
     public override string Description => "Wand zeichnen";
 
-    protected override bool Apply(Level level) => AddWalls(level, [(start, end)], thickness, loadBearing);
+    protected override bool Apply(Level level) => AddWalls(level, [(start, end)], thickness, loadBearing, align);
 
-    internal static bool AddWalls(Level level, IEnumerable<(Point2 Start, Point2 End)> segments, int thickness, bool loadBearing = false)
+    internal static bool AddWalls(Level level, IEnumerable<(Point2 Start, Point2 End)> segments, int thickness, bool loadBearing = false,
+        WallAlign align = WallAlign.Center)
     {
         if (thickness <= 0) return false;
         var added = false;
@@ -20,15 +22,19 @@ public sealed class AddWallCommand(Project project, string levelId, Point2 start
             if (start == end) continue;
             var a = NodeAt(level, start);
             var b = NodeAt(level, end);
-            level.WallList.Add(new Wall(level.NewId("w"), a, b, thickness, LoadBearing: loadBearing));
+            level.WallList.Add(new Wall(level.NewId("w"), a, b, thickness, LoadBearing: loadBearing, Align: align));
             added = true;
         }
         return added;
     }
 }
 
+/// <summary>Where the walls of a drawn rectangle lie: centred on it, inside it (rectangle = outer faces) or outside it.</summary>
+public enum RectangleAlign { Center, Inside, Outside }
+
 /// <summary>Room tool: a rectangle of four walls between two opposite corners; joins existing walls like single walls.</summary>
-public sealed class AddRectangleCommand(Project project, string levelId, Point2 corner1, Point2 corner2, int thickness, bool loadBearing = false)
+public sealed class AddRectangleCommand(Project project, string levelId, Point2 corner1, Point2 corner2, int thickness, bool loadBearing = false,
+    RectangleAlign align = RectangleAlign.Center)
     : LevelEditCommand(project, levelId)
 {
     public override string Description => "Raum zeichnen";
@@ -40,7 +46,15 @@ public sealed class AddRectangleCommand(Project project, string levelId, Point2 
         var b = new Point2(corner2.X, corner1.Y);
         var c = corner2;
         var d = new Point2(corner1.X, corner2.Y);
-        return AddWallCommand.AddWalls(level, [(a, b), (b, c), (c, d), (d, a)], thickness, loadBearing);
+        // a → b → c → d runs counter-clockwise when its signed area is positive: the inside is then to the left.
+        var ccw = (long)(b.X - a.X) * (c.Y - a.Y) - (long)(b.Y - a.Y) * (c.X - a.X) > 0;
+        var wallAlign = align switch
+        {
+            RectangleAlign.Inside => ccw ? WallAlign.Left : WallAlign.Right,
+            RectangleAlign.Outside => ccw ? WallAlign.Right : WallAlign.Left,
+            _ => WallAlign.Center,
+        };
+        return AddWallCommand.AddWalls(level, [(a, b), (b, c), (c, d), (d, a)], thickness, loadBearing, wallAlign);
     }
 }
 
@@ -96,6 +110,26 @@ public sealed class DeleteElementsCommand(
         removed += level.FurnitureList.RemoveAll(f => furniture.Contains(f.Id));
         if (ends.Count > 0) Geometry.WallGraph.MergeCollinear(level, ends);
         return removed > 0;
+    }
+}
+
+/// <summary>Sets on which side of their axis walls lie (centre, left, right).</summary>
+public sealed class SetWallAlignCommand(Project project, string levelId, IReadOnlyCollection<string> wallIds, WallAlign align)
+    : LevelEditCommand(project, levelId)
+{
+    public override string Description => "Wandausrichtung ändern";
+
+    protected override bool Apply(Level level)
+    {
+        var changed = false;
+        var walls = level.WallList;
+        for (var i = 0; i < walls.Count; i++)
+        {
+            if (!wallIds.Contains(walls[i].Id) || walls[i].Align == align) continue;
+            walls[i] = walls[i] with { Align = align };
+            changed = true;
+        }
+        return changed;
     }
 }
 

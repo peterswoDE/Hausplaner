@@ -89,7 +89,7 @@ public sealed class AddLevelCommand(Project project) : ProjectLevelsCommand(proj
             var a = below.GetNode(w.A).Position;
             var b = below.GetNode(w.B).Position;
             level.WallList.Add(new Wall(level.NewId("w"), LevelEditCommand.NodeAt(level, a), LevelEditCommand.NodeAt(level, b),
-                w.Thickness, LoadBearing: w.LoadBearing));
+                w.Thickness, LoadBearing: w.LoadBearing, Align: w.Align));
         }
         Geometry.WallGraph.Normalize(level);
         Geometry.WallGraph.MergeCollinear(level);

@@ -1,6 +1,7 @@
 namespace Hausplaner.Core.Model;
 
-public enum OpeningKind { Door, Window, Passage }
+/// <summary>Kind of opening; <see cref="Gate"/> is a garage door (sectional door, opens upwards).</summary>
+public enum OpeningKind { Door, Window, Passage, Gate }
 
 /// <summary>Door, window or passage in a wall (docs/03-datenmodell.md → Opening).</summary>
 /// <param name="Offset">Distance of the opening's centre from node A along the wall axis (mm).</param>
@@ -16,6 +17,8 @@ public sealed record Opening(
     public const int DefaultWindowWidth = 1010;
     public const int DefaultWindowHeight = 1260;
     public const int DefaultWindowSill = 900;
+    public const int DefaultGateWidth = 2500;
+    public const int DefaultGateHeight = 2125;
 
     public int Top => SillHeight + Height;
 }

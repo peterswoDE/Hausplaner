@@ -27,8 +27,8 @@ public static class WallOutlines
             var a = positions[w.A];
             var b = positions[w.B];
             var d = (b - a).Normalized();
-            Add(ends, w.A, new WallEnd(w, AtA: true, d, w.Thickness / 2.0));
-            Add(ends, w.B, new WallEnd(w, AtA: false, d * -1, w.Thickness / 2.0));
+            Add(ends, w.A, new WallEnd(w, AtA: true, d, w.LeftExtent, w.RightExtent));
+            Add(ends, w.B, new WallEnd(w, AtA: false, d * -1, w.RightExtent, w.LeftExtent));
         }
 
         // (wall id, at A) → corners on the left/right side of the outgoing direction
@@ -42,8 +42,8 @@ public static class WallOutlines
             var right = new PointD[list.Count];
             for (var i = 0; i < list.Count; i++)
             {
-                left[i] = p + list[i].Dir.Left * list[i].Half;
-                right[i] = p + list[i].Dir.Right * list[i].Half;
+                left[i] = p + list[i].Dir.Left * list[i].LeftHalf;
+                right[i] = p + list[i].Dir.Right * list[i].RightHalf;
             }
             if (list.Count > 1)
             {
@@ -52,8 +52,9 @@ public static class WallOutlines
                     var cur = list[i];
                     var j = (i + 1) % list.Count;
                     var next = list[j];
-                    var corner = SegmentMath.IntersectLines(left[i], cur.Dir, p + next.Dir.Right * next.Half, next.Dir);
-                    if (corner is { } c && PointD.Distance(c, p) <= MiterLimit * Math.Max(cur.Half, next.Half))
+                    var corner = SegmentMath.IntersectLines(left[i], cur.Dir, p + next.Dir.Right * next.RightHalf, next.Dir);
+                    var limit = MiterLimit * Math.Max(cur.Wall.Thickness, next.Wall.Thickness) / 2;
+                    if (corner is { } c && PointD.Distance(c, p) <= limit)
                     {
                         left[i] = c;
                         right[j] = c;
@@ -99,5 +100,6 @@ public static class WallOutlines
         list.Add(end);
     }
 
-    private sealed record WallEnd(Wall Wall, bool AtA, PointD Dir, double Half);
+    /// <summary>A wall leaving a node in <see cref="Dir"/>, with its body's extent left and right of that direction.</summary>
+    private sealed record WallEnd(Wall Wall, bool AtA, PointD Dir, double LeftHalf, double RightHalf);
 }

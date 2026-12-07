@@ -46,6 +46,9 @@ internal static class WallGraph
                 if (walls.Count != 2) continue;
                 var (w1, w2) = (walls[0], walls[1]);
                 if (w1.Thickness != w2.Thickness || w1.Height != w2.Height || w1.LoadBearing != w2.LoadBearing || w1.ToRoof != w2.ToRoof) continue;
+                // Alignment seen along the joined wall (a → node → b) must match.
+                var align = w1.A == w1.Other(node.Id) ? w1.Align : Wall.Reverse(w1.Align);
+                if (align != (w2.A == node.Id ? w2.Align : Wall.Reverse(w2.Align))) continue;
                 var a = level.GetNode(w1.Other(node.Id)).Position;
                 var b = level.GetNode(w2.Other(node.Id)).Position;
                 if (Point2.Cross(node.Position - a, b - node.Position) != 0 || Point2.Dot(node.Position - a, b - node.Position) <= 0) continue;
@@ -64,7 +67,7 @@ internal static class WallGraph
                             : o with { WallId = w1.Id, Offset = length1 + length2 - o.Offset, Flip = !o.Flip, HingeAtB = !o.HingeAtB };
                 }
                 var i = level.WallList.IndexOf(w1);
-                level.WallList[i] = w1 with { A = w1.Other(node.Id), B = w2.Other(node.Id) };
+                level.WallList[i] = w1 with { A = w1.Other(node.Id), B = w2.Other(node.Id), Align = align };
                 level.WallList.Remove(w2);
                 level.NodeList.Remove(node);
                 merged = true;

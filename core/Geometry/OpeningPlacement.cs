@@ -18,7 +18,7 @@ public static class OpeningPlacement
         var a = level.GetNode(wall.A).Position.ToPointD();
         var b = level.GetNode(wall.B).Position.ToPointD();
         var dir = (b - a).Normalized();
-        return new OpeningFrame(a + dir * opening.Offset, dir, dir.Left, opening.Width / 2.0, wall.Thickness);
+        return new OpeningFrame(a + dir * opening.Offset + dir.Left * wall.CenterOffset, dir, dir.Left, opening.Width / 2.0, wall.Thickness);
     }
 
     /// <summary>

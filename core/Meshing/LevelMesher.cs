@@ -44,7 +44,7 @@ public static class LevelMesher
                 var holes = openings.Select(o => (
                     U0: o.Offset - o.Width / 2.0, U1: o.Offset + o.Width / 2.0,
                     V0: baseMm + o.SillHeight, V1: Math.Min(baseMm + o.Top, TopAt(o)))).ToList();
-                mesh.WallWithHoles(polygon, baseMm, wallTop, cut, a, dir, wall.Thickness, holes);
+                mesh.WallWithHoles(polygon, baseMm, wallTop, cut, a + dir.Left * wall.CenterOffset, dir, wall.Thickness, holes);
                 foreach (var o in openings) result.AddRange(OpeningMesher.Build(level, o, baseMm, TopAt(o)));
             }
             result.Add(mesh.Build());

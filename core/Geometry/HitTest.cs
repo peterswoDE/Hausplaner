@@ -17,7 +17,7 @@ public static class HitTest
         return best;
     }
 
-    /// <summary>Wall whose body (axis ± half thickness, plus tolerance) contains the point; the closest axis wins.</summary>
+    /// <summary>Wall whose body (plus tolerance) contains the point; the closest centre line wins.</summary>
     public static Wall? WallAt(Level level, PointD p, double tolerance)
     {
         Wall? best = null;
@@ -26,7 +26,8 @@ public static class HitTest
         {
             var a = level.GetNode(w.A).Position.ToPointD();
             var b = level.GetNode(w.B).Position.ToPointD();
-            var d = SegmentMath.DistanceToSegment(p, a, b);
+            var shift = (b - a).Normalized().Left * w.CenterOffset;
+            var d = SegmentMath.DistanceToSegment(p, a + shift, b + shift);
             if (d <= w.Thickness / 2.0 + tolerance && d < bestDist) { bestDist = d; best = w; }
         }
         return best;
