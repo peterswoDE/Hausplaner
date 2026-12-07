@@ -5,15 +5,20 @@ namespace Hausplaner.Core.Geometry;
 /// <summary>
 /// Computes the footprint polygon of every wall with clean joints: at each node the walls are sorted by angle and
 /// neighbouring wall sides are mitred (2 walls: miter, 3+: the union of the polygons gives clean T/X joints).
-/// Free ends are cut square.
+/// Free ends are cut square. Where three or more walls meet (or a miter falls back), a hub polygon fills the
+/// joint, so T- and X-junctions look like one solid wall body.
 /// </summary>
+/// <param name="Walls">Wall id → counter-clockwise polygon (4 corners) in mm.</param>
+/// <param name="Hubs">Counter-clockwise joint polygons at nodes; drawn/meshed together with the walls.</param>
+public sealed record WallFootprint(IReadOnlyDictionary<string, PointD[]> Walls, IReadOnlyList<PointD[]> Hubs);
+
+/// <summary>Computes <see cref="WallFootprint"/>s.</summary>
 public static class WallOutlines
 {
     /// <summary>Miters longer than this multiple of the half thickness fall back to a square cut.</summary>
     private const double MiterLimit = 4.0;
 
-    /// <summary>Wall id → counter-clockwise polygon (4 corners) in mm.</summary>
-    public static IReadOnlyDictionary<string, PointD[]> Compute(Level level)
+    public static WallFootprint Compute(Level level)
     {
         var positions = level.Nodes.ToDictionary(n => n.Id, n => n.Position.ToPointD());
         var ends = new Dictionary<string, List<WallEnd>>();
@@ -28,6 +33,7 @@ public static class WallOutlines
 
         // (wall id, at A) → corners on the left/right side of the outgoing direction
         var corners = new Dictionary<(string, bool), (PointD Left, PointD Right)>();
+        var hubs = new List<PointD[]>();
         foreach (var (nodeId, list) in ends)
         {
             var p = positions[nodeId];
@@ -56,6 +62,8 @@ public static class WallOutlines
             }
             for (var i = 0; i < list.Count; i++)
                 corners[(list[i].Wall.Id, list[i].AtA)] = (left[i], right[i]);
+
+            if (list.Count > 1 && Hub(right, left) is { } hub) hubs.Add(hub);
         }
 
         var result = new Dictionary<string, PointD[]>();
@@ -65,7 +73,24 @@ public static class WallOutlines
             var atB = corners[(w.Id, false)];
             result[w.Id] = [atA.Right, atB.Left, atB.Right, atA.Left];
         }
-        return result;
+        return new WallFootprint(result, hubs);
+    }
+
+    /// <summary>Polygon through all wall corners around a node (right, left of each wall in angle order = CCW).</summary>
+    private static PointD[]? Hub(PointD[] right, PointD[] left)
+    {
+        var points = new List<PointD>();
+        for (var i = 0; i < right.Length; i++)
+        {
+            foreach (var p in new[] { right[i], left[i] })
+                if (points.Count == 0 || PointD.Distance(points[^1], p) > 1e-6) points.Add(p);
+        }
+        if (points.Count > 1 && PointD.Distance(points[0], points[^1]) <= 1e-6) points.RemoveAt(points.Count - 1);
+        if (points.Count < 3) return null;
+
+        double area = 0;
+        for (var i = 0; i < points.Count; i++) area += PointD.Cross(points[i], points[(i + 1) % points.Count]);
+        return area > 1e-6 ? points.ToArray() : null;
     }
 
     private static void Add(Dictionary<string, List<WallEnd>> ends, string nodeId, WallEnd end)

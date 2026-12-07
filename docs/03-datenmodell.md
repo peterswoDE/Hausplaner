@@ -37,9 +37,13 @@ IDs sind kurze Strings (`"w_8f3a"`), stabil über Speichern/Laden.
 
 - `WallNode { id, x, y }`
 - `Wall { id, a, b, thickness, height? }`, `a`/`b` sind Knoten-IDs, `height` null = Level-Standard.
-- Die Wandachse liegt mittig. Wandkörper werden an Knoten verschnitten (Gehrung bei 2 Wänden, Polygonvereinigung ab 3).
+- Die Wandachse liegt mittig. Wandkörper werden an Knoten verschnitten (Gehrung bei 2 Wänden; ab 3 Wänden füllt ein
+  Knotenpolygon den Stoß, siehe `Geometry/WallOutlines`).
 - Invarianten: keine zwei Knoten an derselben Position, keine Wand der Länge 0, Wände kreuzen sich nur an Knoten
   (Kreuzungen werden beim Einfügen aufgelöst, indem beide Wände geteilt werden).
+- Durchgesetzt nach jedem Command von `Geometry/WallGraph.Normalize`: Knoten näher als 1 mm an einer Wandachse
+  teilen die Wand (deckt die Rundung schräger Schnittpunkte ab), kollinear überlappende Wände werden zusammengeführt,
+  die zuerst vorhandene Wand behält ihre Dicke.
 
 ## Opening (Tür/Fenster)
 

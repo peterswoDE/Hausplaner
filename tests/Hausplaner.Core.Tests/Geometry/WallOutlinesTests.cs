@@ -27,7 +27,7 @@ public class WallOutlinesTests
         var plan = new Plan();
         plan.Wall(0, 0, 1000, 0, 200);
 
-        var poly = WallOutlines.Compute(plan.Level)[plan.Level.Walls[0].Id];
+        var poly = WallOutlines.Compute(plan.Level).Walls[plan.Level.Walls[0].Id];
 
         AssertPolygon(poly, (0, -100), (1000, -100), (1000, 100), (0, 100));
         Assert.True(SignedArea(poly) > 0);
@@ -39,7 +39,7 @@ public class WallOutlinesTests
         var plan = new Plan();
         plan.Wall(0, 0, 1000, 0, 200);
         plan.Wall(0, 0, 0, 1000, 200);
-        var outlines = WallOutlines.Compute(plan.Level);
+        var outlines = WallOutlines.Compute(plan.Level).Walls;
 
         var horizontal = outlines[plan.Level.Walls[0].Id];
         var vertical = outlines[plan.Level.Walls[1].Id];
@@ -56,7 +56,7 @@ public class WallOutlinesTests
         plan.Wall(0, 0, 1000, 0, 200);
         plan.Wall(1000, 0, 2000, 0, 200);
 
-        var poly = WallOutlines.Compute(plan.Level)[plan.Level.Walls[0].Id];
+        var poly = WallOutlines.Compute(plan.Level).Walls[plan.Level.Walls[0].Id];
 
         AssertPolygon(poly, (0, -100), (1000, -100), (1000, 100), (0, 100));
     }
@@ -69,12 +69,12 @@ public class WallOutlinesTests
         plan.Wall(0, 0, 0, 1000, 100);
         var stem = plan.Level.Walls.Single(w => plan.HasWallId(w.Id, 0, 0, 0, 1000));
 
-        var poly = WallOutlines.Compute(plan.Level)[stem.Id];
+        var poly = WallOutlines.Compute(plan.Level).Walls[stem.Id];
 
         // At the junction the stem's corners lie on the through wall's face (y = 100).
         AssertPolygon(poly, (50, 100), (50, 1000), (-50, 1000), (-50, 100));
         var leftHalf = plan.Level.Walls.Single(w => plan.HasWallId(w.Id, -1000, 0, 0, 0));
-        Assert.Contains(WallOutlines.Compute(plan.Level)[leftHalf.Id], p => Math.Abs(p.Y + 100) < 1e-6 && Math.Abs(p.X) < 1e-6);
+        Assert.Contains(WallOutlines.Compute(plan.Level).Walls[leftHalf.Id], p => Math.Abs(p.Y + 100) < 1e-6 && Math.Abs(p.X) < 1e-6);
     }
 
     [Fact]
@@ -87,6 +87,43 @@ public class WallOutlinesTests
         plan.Wall(0, 4000, 0, 0);
         plan.Wall(2000, 0, 2000, 4000, 115);
 
-        Assert.All(WallOutlines.Compute(plan.Level).Values, poly => Assert.True(SignedArea(poly) > 0));
+        Assert.All(WallOutlines.Compute(plan.Level).Walls.Values, poly => Assert.True(SignedArea(poly) > 0));
+    }
+
+    [Fact]
+    public void LCorner_NeedsNoHub()
+    {
+        var plan = new Plan();
+        plan.Wall(0, 0, 1000, 0, 200);
+        plan.Wall(0, 0, 0, 1000, 200);
+
+        Assert.Empty(WallOutlines.Compute(plan.Level).Hubs);
+    }
+
+    [Fact]
+    public void TJunction_HubFillsTheJointOfTheThroughWall()
+    {
+        var plan = new Plan();
+        plan.Wall(-1000, 0, 1000, 0, 200);
+        plan.Wall(0, 0, 0, 1000, 100);
+
+        var hub = Assert.Single(WallOutlines.Compute(plan.Level).Hubs);
+
+        Assert.True(SignedArea(hub) > 0);
+        // Hub reaches the through wall's far face and spans the stem's width on the near face.
+        Assert.Contains(hub, p => Math.Abs(p.X) < 1e-6 && Math.Abs(p.Y + 100) < 1e-6);
+        Assert.Contains(hub, p => Math.Abs(p.X - 50) < 1e-6 && Math.Abs(p.Y - 100) < 1e-6);
+        Assert.Contains(hub, p => Math.Abs(p.X + 50) < 1e-6 && Math.Abs(p.Y - 100) < 1e-6);
+    }
+
+    [Fact]
+    public void Crossing_HasOneHub()
+    {
+        var plan = new Plan();
+        plan.Wall(-1000, 0, 1000, 0, 200);
+        plan.Wall(0, -1000, 0, 1000, 200);
+
+        var hub = Assert.Single(WallOutlines.Compute(plan.Level).Hubs);
+        Assert.True(SignedArea(hub) > 0);
     }
 }

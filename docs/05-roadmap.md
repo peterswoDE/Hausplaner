@@ -10,12 +10,12 @@ Jeder Meilenstein endet mit etwas, das man anfassen kann. Abnahmekriterien müss
 **Abnahme:** App startet, ein Test läuft, alles in Git.
 
 ## M1 – Wände zeichnen (2D)
-- [ ] Rasteransicht mit Zoom/Pan
-- [ ] Wand-Werkzeug mit Ketten, Rasterfang, Knotenfang, Winkelfang
-- [ ] Wände treffen sich sauber (Knoten teilen, Kreuzungen auflösen) – mit Tests
-- [ ] Wandkörper mit Dicke und sauberen Ecken gezeichnet
-- [ ] Commands + Undo/Redo
-- [ ] Auswählen, Verschieben von Knoten, Löschen
+- [x] Rasteransicht mit Zoom/Pan
+- [x] Wand-Werkzeug mit Ketten, Rasterfang, Knotenfang, Winkelfang
+- [x] Wände treffen sich sauber (Knoten teilen, Kreuzungen auflösen) – mit Tests
+- [x] Wandkörper mit Dicke und sauberen Ecken gezeichnet
+- [x] Commands + Undo/Redo
+- [x] Auswählen, Verschieben von Knoten, Löschen
 
 **Abnahme:** Ein Grundriss mit 5 Räumen lässt sich in < 5 Minuten zeichnen, jede Aktion ist rückgängig machbar.
 
