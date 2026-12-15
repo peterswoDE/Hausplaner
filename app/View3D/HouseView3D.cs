@@ -99,6 +99,7 @@ public partial class HouseView3D : SubViewportContainer
 
     private void OnModelChanged(ModelChange change)
     {
+        InvalidateWalk();
         if (change.LevelId is { } id)
         {
             _dirtyLevels.Add(id);
@@ -225,15 +226,17 @@ public partial class HouseView3D : SubViewportContainer
         foreach (var level in _context.Project.Levels)
         {
             if (!_levelNodes.TryGetValue(level.Id, out var node) || !IsInstanceValid(node)) continue;
-            node.Visible = !_cutAway || level.Elevation <= active.Elevation;
-            if (node.GetNodeOrNull<Node3D>(SlabNode) is { } slab) slab.Visible = !_cutAway || level.Id != active.Id;
-            if (node.GetNodeOrNull<Node3D>(RoofNode) is { } roof) roof.Visible = !_cutAway || level.Id != active.Id;
+            var cut = _cutAway && !Walking; // walking shows the whole house
+            node.Visible = !cut || level.Elevation <= active.Elevation;
+            if (node.GetNodeOrNull<Node3D>(SlabNode) is { } slab) slab.Visible = !cut || level.Id != active.Id;
+            if (node.GetNodeOrNull<Node3D>(RoofNode) is { } roof) roof.Visible = !cut || level.Id != active.Id;
         }
     }
 
     /// <summary>Points the camera at the whole house (Pos1).</summary>
     public void FrameAll()
     {
+        StopWalk();
         var nodes = _context.Project.Levels.SelectMany(l => l.Nodes).ToList();
         if (nodes.Count == 0)
         {
@@ -445,7 +448,7 @@ public partial class HouseView3D : SubViewportContainer
 
     private void UpdateCamera()
     {
-        if (_camera is null) return;
+        if (_camera is null || Walking) return;
         var offset = new Vector3(
             Mathf.Cos(_pitch) * Mathf.Sin(_yaw),
             Mathf.Sin(_pitch),

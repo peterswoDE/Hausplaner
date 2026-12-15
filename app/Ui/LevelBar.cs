@@ -17,6 +17,9 @@ public partial class LevelBar : PanelContainer
     /// <summary>Raised when "Dach ab" is toggled.</summary>
     public event Action<bool>? CutAwayToggled;
 
+    /// <summary>„Begehen“ pressed (first-person view).</summary>
+    public event Action? WalkRequested;
+
     public void Init(EditorContext context)
     {
         _context = context;
@@ -50,6 +53,13 @@ public partial class LevelBar : PanelContainer
         };
         _cutAway.Toggled += on => CutAwayToggled?.Invoke(on);
         row.AddChild(_cutAway);
+        var walk = new Button
+        {
+            Text = "Begehen (G)", FocusMode = FocusModeEnum.None,
+            TooltipText = "3D in Ich-Perspektive: Maus schaut, W/A/S/D gehen, Shift schneller, Esc beendet",
+        };
+        walk.Pressed += () => WalkRequested?.Invoke();
+        row.AddChild(walk);
         Rebuild();
     }
 

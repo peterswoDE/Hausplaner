@@ -58,7 +58,14 @@ Ist ein Werkzeug aktiv und nichts ausgewählt, zeigt das Panel rechts seine Eins
 
 - 2D: Mausrad zoomt zum Cursor, mittlere Maustaste oder Leertaste+Ziehen verschiebt. **Pos1** zeigt den ganzen
   Grundriss (passiert auch nach dem Öffnen).
-- 3D: Orbit mit rechter Maustaste, Verschieben mit mittlerer, Zoom per Rad. Später: Begehen (WASD).
+- 3D: Orbit mit rechter Maustaste, Verschieben mit mittlerer, Zoom per Rad.
+- **Begehen (G** oder Knopf „Begehen“ in der Geschossleiste, wechselt bei Bedarf ins 3D): Ich-Perspektive in
+  1,65 m Augenhöhe. Start im ausgewählten Raum bzw. unter dem Orbit-Mittelpunkt, sonst im größten Raum des aktiven
+  Geschosses. Die Maus wird eingefangen und schaut, **W/A/S/D** oder Pfeiltasten gehen (1,4 m/s), **Shift** läuft
+  (3,2 m/s). Wände halten auf (man gleitet an ihnen entlang), Türen, Durchgänge und Tore lassen durch (Türblätter
+  bleiben gezeichnet, man geht hindurch), Stufen, Podeste bis 40 cm und Treppen werden hinaufgestiegen, man kann ins
+  nächste Geschoss gehen. „Dach ab“ ist dabei aus. **Esc**, **G**, **Pos1** oder **Tab** beenden; die Orbit-Kamera
+  schaut danach auf die Stelle. Geometrie: `Core.Geometry.WalkSpace`.
 - **F** im 3D: auf Auswahl fokussieren. **Pos1**: alles zeigen.
 
 ## Allgemein

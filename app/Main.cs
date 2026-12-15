@@ -115,6 +115,8 @@ public partial class Main : Control
             UpdateStatus();
         };
         _levelBar.CutAwayToggled += on => _view3D.CutAway = on;
+        _levelBar.WalkRequested += StartWalk;
+        _view3D.WalkingChanged += _ => UpdateStatus();
         _view.CursorMoved += UpdateStatus;
 
         SetTool(ToolKind.Wall);
@@ -149,6 +151,13 @@ public partial class Main : Control
         UpdateStatus();
     }
 
+    /// <summary>„Begehen“: switches to 3D if needed and starts the first-person view.</summary>
+    private void StartWalk()
+    {
+        if (!Is3D) ToggleView();
+        _view3D.StartWalk();
+    }
+
     private void SetTool(ToolKind tool)
     {
         if (Is3D) return;
@@ -179,9 +188,14 @@ public partial class Main : Control
 
     private void UpdateStatus()
     {
+        if (Is3D && _view3D.Walking)
+        {
+            _status.Text = "  Begehen: Maus schaut · W/A/S/D oder Pfeiltasten gehen · Shift schneller · Esc oder G beendet";
+            return;
+        }
         if (Is3D)
         {
-            _status.Text = "  3D: rechte Maustaste dreht · mittlere verschiebt · Mausrad zoomt · Pos1 zeigt alles · Tab zurück zum Grundriss";
+            _status.Text = "  3D: rechte Maustaste dreht · mittlere verschiebt · Mausrad zoomt · Pos1 zeigt alles · G begehen · Tab zurück zum Grundriss";
             return;
         }
         var cursor = _view.CursorWorld is { } c ? $"X {Format.Metres(c.X)}   Y {Format.Metres(c.Y)}   ·   " : "";
@@ -231,6 +245,9 @@ public partial class Main : Control
                 break;
             case Key.N when key.CtrlPressed:
                 _files.New();
+                break;
+            case Key.G when !key.CtrlPressed && !key.Echo:
+                StartWalk();
                 break;
             case Key.Home:
                 if (Is3D) _view3D.FrameAll();
