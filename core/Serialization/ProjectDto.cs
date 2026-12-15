@@ -17,6 +17,7 @@ internal sealed class SettingsDto
     public int MaxRiser { get; set; } = 180;
     public int Tread { get; set; } = 280;
     public int GridSize { get; set; } = 100;
+    public int NorthAngle { get; set; } // optional (missing = north is up)
 }
 
 internal sealed class LevelDto

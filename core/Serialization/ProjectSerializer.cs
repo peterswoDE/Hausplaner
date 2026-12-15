@@ -85,7 +85,7 @@ public static class ProjectSerializer
         Name = project.Name,
         Settings = new SettingsDto
         {
-            MaxRiser = project.Settings.MaxRiser, Tread = project.Settings.Tread, GridSize = project.Settings.GridSize,
+            MaxRiser = project.Settings.MaxRiser, Tread = project.Settings.Tread, GridSize = project.Settings.GridSize, NorthAngle = project.Settings.NorthAngle,
         },
         Levels = project.Levels.Select(ToDto).ToList(),
     };
@@ -148,7 +148,7 @@ public static class ProjectSerializer
     private static Project FromDto(ProjectDto dto)
     {
         var project = new Project { Name = dto.Name };
-        if (dto.Settings is { } s) project.Settings = new ProjectSettings(s.MaxRiser, s.Tread, s.GridSize);
+        if (dto.Settings is { } s) project.Settings = new ProjectSettings(s.MaxRiser, s.Tread, s.GridSize, ((s.NorthAngle % 360) + 360) % 360);
         if (dto.Levels.Count == 0) throw new ProjectFormatException("Das Projekt enthält kein Geschoss.");
         foreach (var l in dto.Levels)
         {
