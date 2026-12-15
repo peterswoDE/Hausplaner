@@ -27,7 +27,7 @@ public static class LevelMesher
         foreach (var wall in level.Walls)
         {
             if (!footprint.Walls.TryGetValue(wall.Id, out var polygon)) continue;
-            var mesh = new MeshBuilder($"{level.Name}_Wand_{wall.Id}", MaterialKeys.Wall);
+            var mesh = new MeshBuilder($"{level.Name}_Wand_{wall.Id}", wall.Material ?? MaterialKeys.Wall);
             var topMm = baseMm + (wall.Height ?? level.WallHeight);
             var openings = level.Openings.Where(o => o.WallId == wall.Id).ToList();
             var toRoof = wall.ToRoof && roofs.Count > 0;

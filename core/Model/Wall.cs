@@ -13,8 +13,9 @@ public enum WallAlign { Center, Left, Right }
 /// <param name="Align">Side of the axis the body lies on; with Left/Right a thicker wall grows to that side only,
 /// so the other face stays flush.</param>
 /// <param name="Locked">„Fixiert“: the wall and its nodes cannot be moved (protection against accidental dragging).</param>
+/// <param name="Material">Surface of the whole wall (key from <see cref="MaterialCatalog.Walls"/>); null = white plaster.</param>
 public sealed record Wall(string Id, string A, string B, int Thickness, int? Height = null, bool LoadBearing = false, bool ToRoof = false,
-    WallAlign Align = WallAlign.Center, bool Locked = false)
+    WallAlign Align = WallAlign.Center, bool Locked = false, string? Material = null)
 {
     public const int DefaultExteriorThickness = 240;
     public const int DefaultInteriorThickness = 115;

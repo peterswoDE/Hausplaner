@@ -116,6 +116,27 @@ public sealed class DeleteElementsCommand(
     }
 }
 
+/// <summary>Sets the surface material of walls (key from <see cref="MaterialCatalog.Walls"/>, null = white plaster).</summary>
+public sealed class SetWallMaterialCommand(Project project, string levelId, IReadOnlyCollection<string> wallIds, string? material)
+    : LevelEditCommand(project, levelId)
+{
+    public override string Description => "Wandoberfläche ändern";
+
+    protected override bool Apply(Level level)
+    {
+        var key = material is null || material == MaterialCatalog.DefaultWall ? null : material;
+        var changed = false;
+        var walls = level.WallList;
+        for (var i = 0; i < walls.Count; i++)
+        {
+            if (!wallIds.Contains(walls[i].Id) || walls[i].Material == key) continue;
+            walls[i] = walls[i] with { Material = key };
+            changed = true;
+        }
+        return changed;
+    }
+}
+
 /// <summary>Locks walls against moving („Fixiert“) or releases them.</summary>
 public sealed class SetWallLockedCommand(Project project, string levelId, IReadOnlyCollection<string> wallIds, bool locked)
     : LevelEditCommand(project, levelId)

@@ -95,6 +95,7 @@ internal sealed class WallDto
     public bool ToRoof { get; set; } // optional, added with the roof tool (missing = false)
     public WallAlign? Align { get; set; } // optional (missing = center)
     public bool? Locked { get; set; } // optional, written only when true
+    public string? Material { get; set; } // optional, written only when not white plaster
 }
 
 internal sealed class OpeningDto
