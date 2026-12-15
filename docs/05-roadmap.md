@@ -63,5 +63,5 @@ Jeder Meilenstein endet mit etwas, das man anfassen kann. Abnahmekriterien müss
 - [x] Möbel (Bibliothek einfacher Modelle, eigene .glb-Modelle, Drag & Drop, Wandfang, Drehen)
 - [x] Dach-Werkzeug (Satteldach/Walmdach/Pultdach/Flachdach über Rechtecken, Giebelwände, Kniestock)
 - [x] Begehen in Ich-Perspektive (G, W/A/S/D, Kollision mit Wänden, Treppen steigen)
-- Materialien/Texturen, Tageszeit-Licht
+- [x] Materialien/Texturen (Bodenbeläge, Wandoberflächen, erzeugte Texturen), Tageszeit-Licht (Monat, Uhrzeit, Nordrichtung)
 - Installer (Inno Setup), Auto-Update

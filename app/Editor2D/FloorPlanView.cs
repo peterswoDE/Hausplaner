@@ -252,7 +252,25 @@ public partial class FloorPlanView : Control
         DrawRoomLabels();
         if (!PrintMode) DrawWarnings();
         DrawStairLabels();
+        DrawNorthArrow();
         if (!PrintMode) Tool?.Draw();
+    }
+
+    /// <summary>North arrow in the top right corner, turned by the project's north angle.</summary>
+    private void DrawNorthArrow()
+    {
+        var angle = Mathf.DegToRad(Context.Project.Settings.NorthAngle);
+        var centre = new Vector2(Size.X - 36 * Px, 44 * Px);
+        var up = new Vector2(-Mathf.Sin(angle), -Mathf.Cos(angle)); // plan +Y is screen up
+        var side = new Vector2(-up.Y, up.X);
+        var r = 16 * Px;
+        DrawArc(centre, r, 0, Mathf.Tau, 32, LabelText with { A = 0.6f }, Px, true);
+        DrawColoredPolygon([centre + up * r, centre + side * r * 0.4f, centre - up * r * 0.5f], LabelText);
+        DrawColoredPolygon([centre + up * r, centre - up * r * 0.5f, centre - side * r * 0.4f], LabelText with { A = 0.35f });
+        var size = (int)Math.Round(12 * Px);
+        var w = Font.GetStringSize("N", HorizontalAlignment.Left, -1, size).X;
+        var label = centre + up * (r + 10 * Px);
+        DrawString(Font, label + new Vector2(-w / 2, Font.GetAscent(size) / 2 - 1), "N", HorizontalAlignment.Left, -1, size, LabelText);
     }
 
     private void DrawGrid()

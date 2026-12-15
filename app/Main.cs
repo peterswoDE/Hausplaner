@@ -116,6 +116,7 @@ public partial class Main : Control
         };
         _levelBar.CutAwayToggled += on => _view3D.CutAway = on;
         _levelBar.WalkRequested += StartWalk;
+        _levelBar.DaylightChanged += _view3D.SetDaylight;
         _view3D.WalkingChanged += _ => UpdateStatus();
         _view.CursorMoved += UpdateStatus;
 
@@ -148,6 +149,7 @@ public partial class Main : Control
         _view3D.Visible = to3D;
         (to3D ? (Control)_view3D : _view).GrabFocus();
         _toolbar.SetViewMode(to3D);
+        _levelBar.SetViewMode(to3D);
         UpdateStatus();
     }
 

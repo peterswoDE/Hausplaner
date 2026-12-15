@@ -39,6 +39,10 @@ Ist ein Werkzeug aktiv und nichts ausgewählt, zeigt das Panel rechts seine Eins
   zeigt ein Pfeil auf der (gestrichelten) Achse die Richtung, die Lage heißt dort links/rechts der Achse.
 - **Tür:** Art (Tür, Durchgang, Garagentor), Format (Rohbaumaße 63,5–113,5 × 201/213,5 cm, Tore 237,5 × 200 bis
   500 × 212,5 cm) oder eigene Breite/Höhe.
+- **Ausgewählte Elemente** haben zusätzlich: Raum „Bodenbelag“, Podest „Belag wie der Raum“ oder ein eigener, Wand
+  „Oberfläche (3D)“ (Putz weiß/sand/grau, Klinker, Sichtbeton, Holzverschalung). Ohne Auswahl im Auswählen-Werkzeug:
+  Geschoss-Einstellungen und „Nordrichtung (ganzes Haus)“ in Grad gegen den Uhrzeigersinn; der Nordpfeil steht oben
+  rechts im Grundriss (auch im Export).
 - **Fenster:** Breite, Höhe, Brüstung. **Podest:** Höhe und Kante. **Treppe:** Breite, „Freitragend (nur Stufen)“. **Dach:** Form und Neigung.
 - Wird eine ausgewählte Tür/ein Fenster/ein Dach geändert, gilt das auch als Vorgabe für das nächste.
 
@@ -59,6 +63,8 @@ Ist ein Werkzeug aktiv und nichts ausgewählt, zeigt das Panel rechts seine Eins
 - 2D: Mausrad zoomt zum Cursor, mittlere Maustaste oder Leertaste+Ziehen verschiebt. **Pos1** zeigt den ganzen
   Grundriss (passiert auch nach dem Öffnen).
 - 3D: Orbit mit rechter Maustaste, Verschieben mit mittlerer, Zoom per Rad.
+- **Sonne** (nur im 3D, Geschossleiste): Monat und Uhrzeit (4–22 Uhr, Sommerzeit April–Oktober) stellen den
+  Sonnenstand für Mitteldeutschland ein; morgens und abends warmes Licht und lange Schatten, nachts dunkel.
 - **Begehen (G** oder Knopf „Begehen“ in der Geschossleiste, wechselt bei Bedarf ins 3D): Ich-Perspektive in
   1,65 m Augenhöhe. Start im ausgewählten Raum bzw. unter dem Orbit-Mittelpunkt, sonst im größten Raum des aktiven
   Geschosses. Die Maus wird eingefangen und schaut, **W/A/S/D** oder Pfeiltasten gehen (1,4 m/s), **Shift** läuft

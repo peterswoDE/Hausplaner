@@ -51,7 +51,11 @@ public partial class HouseView3D : SubViewportContainer
         _context = context;
         _library = library;
         context.Stack.Changed += OnModelChanged;
-        context.ProjectReplaced += () => _framePending = true;
+        context.ProjectReplaced += () =>
+        {
+            _framePending = true;
+            ApplyDaylight();
+        };
         context.LevelChanged += ApplyVisibility;
     }
 
@@ -64,8 +68,9 @@ public partial class HouseView3D : SubViewportContainer
         _viewport = new SubViewport { OwnWorld3D = true, Msaa3D = Viewport.Msaa.Msaa4X, ScreenSpaceAA = Viewport.ScreenSpaceAAEnum.Disabled };
         AddChild(_viewport);
 
-        var sky = new Sky { SkyMaterial = new ProceduralSkyMaterial() };
-        var environment = new Godot.Environment
+        _sky = new ProceduralSkyMaterial();
+        var sky = new Sky { SkyMaterial = _sky };
+        var environment = _environment = new Godot.Environment
         {
             BackgroundMode = Godot.Environment.BGMode.Sky,
             Sky = sky,
@@ -79,13 +84,15 @@ public partial class HouseView3D : SubViewportContainer
         };
         _viewport.AddChild(new WorldEnvironment { Environment = environment });
 
-        _viewport.AddChild(new DirectionalLight3D
+        _sun = new DirectionalLight3D
         {
             RotationDegrees = new Vector3(-55, 35, 0),
             LightEnergy = 1.1f,
             ShadowEnabled = true,
             DirectionalShadowMaxDistance = 80,
-        });
+        };
+        _viewport.AddChild(_sun);
+        ApplyDaylight();
 
         _house = new Node3D { Name = "Haus" };
         _viewport.AddChild(_house);
@@ -110,6 +117,7 @@ public partial class HouseView3D : SubViewportContainer
         else
         {
             _allDirty = true;
+            ApplyDaylight(); // the north angle may have changed
         }
         if (IsVisibleInTree()) Refresh();
     }

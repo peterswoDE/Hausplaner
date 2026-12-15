@@ -20,6 +20,10 @@ public partial class PropertiesPanel : PanelContainer
     private LineEdit _roomName = null!;
     private PointD? _editedRoomPoint;
     private VBoxContainer _zoneBox = null!;
+    private OptionButton _roomFloor = null!;
+    private OptionButton _zoneMaterial = null!;
+    private Label _wallMaterialLabel = null!;
+    private OptionButton _wallMaterial = null!;
     private SpinBox _zoneHeight = null!;
     private OptionButton _zoneEdge = null!;
     private VBoxContainer _openingBox = null!;
@@ -46,6 +50,7 @@ public partial class PropertiesPanel : PanelContainer
     private SpinBox _stairWidth = null!;
     private CheckBox _stairFloating = null!;
     private VBoxContainer _levelBox = null!;
+    private SpinBox _northAngle = null!;
     private LineEdit _levelName = null!;
     private SpinBox _levelWallHeight = null!;
     private SpinBox _levelSlab = null!;
@@ -108,6 +113,14 @@ public partial class PropertiesPanel : PanelContainer
         _roomName.TextSubmitted += _ => { CommitRoomName(); _roomName.ReleaseFocus(); };
         _roomName.FocusExited += CommitRoomName;
         _roomBox.AddChild(_roomName);
+        _roomBox.AddChild(new Label { Text = "Bodenbelag" });
+        _roomFloor = MaterialOptions(MaterialCatalog.Floors);
+        _roomFloor.ItemSelected += i =>
+        {
+            if (!_updating && _context.SelectedRoomPoint is { } point)
+                _context.Execute(new SetRoomFloorMaterialCommand(_context.Project, _context.LevelId, point, MaterialCatalog.Floors[(int)i].Key));
+        };
+        _roomBox.AddChild(_roomFloor);
 
         _zoneBox = new VBoxContainer();
         box.AddChild(_zoneBox);
@@ -131,6 +144,16 @@ public partial class PropertiesPanel : PanelContainer
         _zoneEdge.AddItem("Senkrechte Kante", (int)EdgeStyle.Wall);
         _zoneEdge.ItemSelected += OnZoneEdgeSelected;
         _zoneBox.AddChild(_zoneEdge);
+        _zoneMaterial = new OptionButton();
+        _zoneMaterial.AddItem("Belag wie der Raum", 0);
+        for (var i = 0; i < MaterialCatalog.Floors.Count; i++) _zoneMaterial.AddItem(MaterialCatalog.Floors[i].Name, i + 1);
+        _zoneMaterial.ItemSelected += i =>
+        {
+            if (_updating || _context.SelectedZoneId is not { } zoneId) return;
+            var key = i == 0 ? "" : MaterialCatalog.Floors[(int)i - 1].Key;
+            _context.Execute(new SetFloorZoneCommand(_context.Project, _context.LevelId, zoneId, material: key));
+        };
+        _zoneBox.AddChild(_zoneMaterial);
 
         _openingBox = new VBoxContainer();
         box.AddChild(_openingBox);
@@ -243,6 +266,15 @@ public partial class PropertiesPanel : PanelContainer
                 _context.Execute(new SetWallLockedCommand(_context.Project, _context.LevelId, [id], on));
         };
         _thicknessBox.AddChild(_locked);
+        _wallMaterialLabel = new Label { Text = "Oberfläche (3D)" };
+        _thicknessBox.AddChild(_wallMaterialLabel);
+        _wallMaterial = MaterialOptions(MaterialCatalog.Walls);
+        _wallMaterial.ItemSelected += i =>
+        {
+            if (!_updating && _context.SelectedWallId is { } id)
+                _context.Execute(new SetWallMaterialCommand(_context.Project, _context.LevelId, [id], MaterialCatalog.Walls[(int)i].Key));
+        };
+        _thicknessBox.AddChild(_wallMaterial);
         _wallAngleLabel = new Label();
         _thicknessBox.AddChild(_wallAngleLabel);
         _wallAngle = new SpinBox
@@ -377,6 +409,20 @@ public partial class PropertiesPanel : PanelContainer
         _levelDelete = new Button { Text = "Geschoss löschen", FocusMode = FocusModeEnum.None };
         _levelDelete.Pressed += () => _context.Execute(new DeleteLevelCommand(_context.Project, _context.LevelId));
         _levelBox.AddChild(_levelDelete);
+        _levelBox.AddChild(new Label { Text = "Nordrichtung (ganzes Haus)" });
+        _northAngle = new SpinBox
+        {
+            MinValue = -1, MaxValue = 360, Step = 5, Suffix = "°", Rounded = true,
+            TooltipText = "Wohin Norden im Grundriss zeigt: 0° = nach oben, positive Werte drehen gegen den Uhrzeigersinn. Bestimmt den Sonnenstand im 3D.",
+        };
+        _northAngle.ValueChanged += v =>
+        {
+            if (_updating) return;
+            var angle = (((int)Math.Round(v)) % 360 + 360) % 360; // −1 and 360 wrap around
+            _context.Execute(new SetNorthAngleCommand(_context.Project, angle));
+            if ((int)Math.Round(v) != angle) Refresh();
+        };
+        _levelBox.AddChild(_northAngle);
 
         Refresh();
     }
@@ -588,6 +634,19 @@ public partial class PropertiesPanel : PanelContainer
         }
     }
 
+    private static OptionButton MaterialOptions(IReadOnlyList<MaterialInfo> materials)
+    {
+        var options = new OptionButton();
+        for (var i = 0; i < materials.Count; i++) options.AddItem(materials[i].Name, i);
+        return options;
+    }
+
+    private static int IndexOf(IReadOnlyList<MaterialInfo> materials, string key)
+    {
+        for (var i = 0; i < materials.Count; i++) if (materials[i].Key == key) return i;
+        return -1;
+    }
+
     private void OnPipeKindSelected(long index)
     {
         if (_updating) return;
@@ -645,6 +704,8 @@ public partial class PropertiesPanel : PanelContainer
         _libraryBox.Visible = false;
         _toRoof.Visible = false;
         _locked.Visible = false;
+        _wallMaterialLabel.Visible = _wallMaterial.Visible = false;
+        _zoneMaterial.Visible = false;
         _wallAngleLabel.Visible = _wallAngle.Visible = false;
         _thicknessBox.Visible = false;
         _thicknessLabel.Text = "Wanddicke für neue Wände";
@@ -672,6 +733,8 @@ public partial class PropertiesPanel : PanelContainer
             _toRoof.ButtonPressed = wall.ToRoof;
             _locked.Visible = true;
             _locked.ButtonPressed = wall.Locked;
+            _wallMaterialLabel.Visible = _wallMaterial.Visible = true;
+            _wallMaterial.Select(Math.Max(0, IndexOf(MaterialCatalog.Walls, wall.Material ?? MaterialCatalog.DefaultWall)));
             _wallAngleLabel.Visible = _wallAngle.Visible = true;
             var (pivot, neighbour) = WallAnglePivot(wall);
             var direction = SetWallDirectionCommand.Direction(level, wall, pivot);
@@ -765,6 +828,8 @@ public partial class PropertiesPanel : PanelContainer
             _thicknessBox.Visible = false;
             _zoneHeight.Value = zone.HeightOffset;
             _zoneEdge.Select(_zoneEdge.GetItemIndex((int)(zone.EdgeStyle == EdgeStyle.Wall ? EdgeStyle.Wall : EdgeStyle.Steps)));
+            _zoneMaterial.Visible = true;
+            _zoneMaterial.Select(zone.Material is { Length: > 0 } zm ? IndexOf(MaterialCatalog.Floors, zm) + 1 : 0);
             var area = Math.Abs(Polygons.SignedArea(zone.Polygon.Select(p => p.ToPointD()).ToArray()));
             var floors = _context.Floors;
             var steps = floors.SelectMany(f => f.Regions).Where(r => r.ZoneId == zone.Id && r.IsStep).Select(r => r.Height).Distinct().Count();
@@ -780,6 +845,7 @@ public partial class PropertiesPanel : PanelContainer
             _thicknessBox.Visible = false;
             _editedRoomPoint = _context.SelectedRoomPoint;
             if (!_roomName.HasFocus()) _roomName.Text = room.Info?.Name ?? "";
+            _roomFloor.Select(Math.Max(0, IndexOf(MaterialCatalog.Floors, room.Info?.FloorMaterial ?? MaterialCatalog.DefaultFloor)));
             _info.Text = $"Fläche: {Format.SquareMetres(room.Area)}\nWände: {room.WallIds.Count}";
         }
         else if (_activeTool != ToolKind.Select)
@@ -798,6 +864,7 @@ public partial class PropertiesPanel : PanelContainer
             _levelWallHeight.Value = level.WallHeight;
             _levelSlab.Value = level.SlabThickness;
             _levelDelete.Disabled = _context.Project.Levels.Count <= 1;
+            _northAngle.Value = _context.Project.Settings.NorthAngle;
         }
         _updating = false;
     }

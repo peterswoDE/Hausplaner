@@ -13,6 +13,13 @@ public partial class LevelBar : PanelContainer
     private EditorContext _context = null!;
     private HBoxContainer _levels = null!;
     private Button _cutAway = null!;
+    private HBoxContainer _sunControls = null!;
+    private OptionButton _month = null!;
+    private HSlider _hour = null!;
+    private Label _hourLabel = null!;
+
+    /// <summary>Month (1–12) and solar time (hours) changed for the 3D sun.</summary>
+    public event Action<int, double>? DaylightChanged;
 
     /// <summary>Raised when "Dach ab" is toggled.</summary>
     public event Action<bool>? CutAwayToggled;
@@ -46,6 +53,25 @@ public partial class LevelBar : PanelContainer
         };
         row.AddChild(basement);
         row.AddChild(new Control { SizeFlagsHorizontal = SizeFlags.ExpandFill });
+        _sunControls = new HBoxContainer { Visible = false };
+        _sunControls.AddThemeConstantOverride("separation", 6);
+        _sunControls.AddChild(new Label { Text = "Sonne:" });
+        _month = new OptionButton { FocusMode = FocusModeEnum.None, TooltipText = "Monat (Sonnenstand am 21.)" };
+        string[] months = ["Jan", "Feb", "Mär", "Apr", "Mai", "Jun", "Jul", "Aug", "Sep", "Okt", "Nov", "Dez"];
+        for (var i = 0; i < 12; i++) _month.AddItem(months[i], i + 1);
+        _month.Select(DateTime.Now.Month - 1);
+        _month.ItemSelected += _ => EmitDaylight();
+        _sunControls.AddChild(_month);
+        _hour = new HSlider
+        {
+            MinValue = 4, MaxValue = 22, Step = 0.25, Value = 15, CustomMinimumSize = new Vector2(160, 0),
+            SizeFlagsVertical = SizeFlags.ShrinkCenter, FocusMode = FocusModeEnum.None, TooltipText = "Uhrzeit (Sommerzeit April–Oktober)",
+        };
+        _hour.ValueChanged += _ => EmitDaylight();
+        _sunControls.AddChild(_hour);
+        _hourLabel = new Label { CustomMinimumSize = new Vector2(48, 0) };
+        _sunControls.AddChild(_hourLabel);
+        row.AddChild(_sunControls);
         _cutAway = new Button
         {
             Text = "Dach ab", ToggleMode = true, FocusMode = FocusModeEnum.None,
@@ -61,6 +87,20 @@ public partial class LevelBar : PanelContainer
         walk.Pressed += () => WalkRequested?.Invoke();
         row.AddChild(walk);
         Rebuild();
+    }
+
+    /// <summary>Sun controls are only shown with the 3D view.</summary>
+    public void SetViewMode(bool is3D)
+    {
+        _sunControls.Visible = is3D;
+        if (is3D) EmitDaylight();
+    }
+
+    private void EmitDaylight()
+    {
+        var hour = _hour.Value;
+        _hourLabel.Text = $"{(int)hour}:{(int)Math.Round((hour - (int)hour) * 60):00} Uhr";
+        DaylightChanged?.Invoke(_month.GetSelectedId(), hour);
     }
 
     private void AddLevel()

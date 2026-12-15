@@ -2,8 +2,17 @@
 
 ## Stufe 1 – Echtzeit in Godot
 - Renderer: Forward+.
-- Licht: `DirectionalLight3D` (Sonne) mit Schatten + `WorldEnvironment` mit Himmel; SSAO an, SDFGI optional (Einstellung „Qualität“).
-- Materialien: `StandardMaterial3D`, wenige Presets (Putz weiß, Eiche, Fliese, Beton, Teppich).
+- Licht: `DirectionalLight3D` (Sonne) mit Schatten + `WorldEnvironment` mit prozeduralem Himmel; SSAO an.
+  Tageszeit (`HouseView3D.Daylight`): Monat + Uhrzeit aus der Geschossleiste → Sonnenstand (`Core.Geometry.SunPosition`,
+  Breite 51°, Uhrzeit in MEZ/MESZ, Sonnenmittag 12:20 bzw. 13:20) → Richtung mit der Nordrichtung des Projekts
+  (`settings.northAngle`). Farbe der Sonne von warm (tief) zu weiß (ab 30°), Himmel und Umgebungslicht von Nacht
+  (−6°) bis Tag (+10°) überblendet. SDFGI/„Qualität“ folgt später.
+- Materialien: `StandardMaterial3D` je Schlüssel mit Farbe und Rauheit. Texturen werden beim ersten Gebrauch im
+  Code erzeugt (`app/View3D/Textures.cs`, 512 px, nahtlos kachelnd, keine Bilddateien): Dielen (`floor`, `oak`,
+  `walnut`, `stair`, `wood_wall`, `roof_under`), Fliesen 60 × 60 cm (`tile`), Schiefer 80 × 40 cm (`slate`),
+  `terrazzo`, Rauschen für Beton/Putz/Teppich/Gras, Klinker 240 × 71 mm im Läuferverband (`brick`), Dachziegel
+  (`roof`). Die UVs der Meshes sind Meter; `Uv1Scale` = 1 / Mustergröße. Der glTF-Export nimmt die Texturen mit.
+  Wählbar: Bodenbeläge und Wandoberflächen aus `Core.Model.MaterialCatalog`.
   Schlüssel heute: `wall`, `wall_cut` (Wandoberkante, dunkel wie im Grundriss), `floor` (Standardboden),
   `oak`, `tile`, `concrete`, `carpet`; unbekannte Schlüssel fallen auf `floor` zurück (`app/View3D/Materials.cs`).
 - Umgesetzt in M3: Sonne mit Schatten, prozeduraler Himmel, SSAO, Orbit-Kamera. SDFGI/„Qualität“ folgt später.

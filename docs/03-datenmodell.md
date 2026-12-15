@@ -54,7 +54,7 @@ IDs sind kurze Strings (`"w_8f3a"`), stabil über Speichern/Laden.
 ## WallNode, Wall
 
 - `WallNode { id, x, y }`
-- `Wall { id, a, b, thickness, height?, loadBearing, toRoof, align?, locked? }`, `a`/`b` sind Knoten-IDs, `height` null = Level-Standard.
+- `Wall { id, a, b, thickness, height?, loadBearing, toRoof, align?, locked?, material? }`, `a`/`b` sind Knoten-IDs, `height` null = Level-Standard.
   `loadBearing` (ab M6, fehlt = `false`): tragende Wand, wird dunkler gezeichnet und in neue Geschosse übernommen.
   `toRoof` („Bis unters Dach“, fehlt = `false`): unter einem Dach des Geschosses folgt die Wandoberkante der
   Dachunterseite (Giebel, Kniestock, hohe Pultseite). Wird beim Anlegen eines Dachs für die Traufwände gesetzt
@@ -65,6 +65,9 @@ IDs sind kurze Strings (`"w_8f3a"`), stabil über Speichern/Laden.
   eine dickere Wand wächst nur zur anderen Seite, die Kante bleibt bündig (z. B. Außenmaß beim Raum-Werkzeug).
   Beim Zusammenführen kollinearer Wände muss die Lage (in gemeinsamer Richtung) übereinstimmen.
   `locked` („Fixiert“, nur geschrieben wenn `true`): Verschieben der Wand oder eines ihrer Knoten wird abgelehnt.
+  `material` (nur geschrieben, wenn nicht Putz weiß): Oberfläche der ganzen Wand im 3D, Schlüssel aus
+  `Model/MaterialCatalog.Walls` (`plaster_sand`, `plaster_grey`, `brick`, `concrete_wall`, `wood_wall`). Wände mit
+  verschiedenem Material werden nicht zusammengeführt.
 - Die Wandachse liegt standardmäßig mittig. Wandkörper werden an Knoten verschnitten (Gehrung bei 2 Wänden; ab 3 Wänden füllt ein
   Knotenpolygon den Stoß, siehe `Geometry/WallOutlines`).
 - Invarianten: keine zwei Knoten an derselben Position, keine Wand der Länge 0, Wände kreuzen sich nur an Knoten
@@ -99,6 +102,9 @@ Liste angrenzender Wände und einen Beschriftungspunkt mit möglichst viel Absta
 Eine geschlossene Wandgruppe innerhalb eines Raums („Raum im Raum“) ist ein eigener Raum und ein Loch im umgebenden.
 
 `RoomInfo { id, anchorX, anchorY, name, floorMaterial, ceilingHeight? }` speichert, was der Nutzer am Raum einstellt.
+`floorMaterial`: Schlüssel aus `Model/MaterialCatalog.Floors` (`oak`, `walnut`, `tile`, `slate`, `terrazzo`, `concrete`,
+`carpet`; null = `floor`, Holz hell). Eine Bodenzone kann einen eigenen Belag haben (`material`, leer = wie der Raum).
+Unbekannte Schlüssel (neuere Dateien) zeigt die App mit dem Standardbelag.
 Zuordnung: der Raum, in dessen Polygon der Anker liegt. Wird ein Raum geteilt, behält der Teil mit dem Anker die Infos.
 Verwaiste RoomInfos (Anker in keinem Raum) werden beim Speichern nicht mitgeschrieben (im Modell bleiben sie,
 damit Rückgängig den Namen wiederherstellt). Liegen mehrere Anker in einem Raum (Räume verschmolzen), gewinnt der erste.
@@ -212,7 +218,7 @@ verweisen und gültige Maße haben.
 {
   "formatVersion": 1,
   "name": "Mein Haus",
-  "settings": { "maxRiser": 180, "tread": 280, "gridSize": 100 },
+  "settings": { "maxRiser": 180, "tread": 280, "gridSize": 100, "northAngle": 0 },
   "levels": [
     {
       "id": "l_eg", "name": "EG", "elevation": 0, "wallHeight": 2500, "slabThickness": 200,

@@ -15,9 +15,17 @@ public static class Materials
         [MaterialKeys.WallCut] = ("3b4048", 0.8f),  // dark like the floor plan
         [MaterialKeys.Floor] = ("d8c3a0", 0.7f),    // light wood
         ["oak"] = ("c49a63", 0.6f),
+        ["walnut"] = ("6f4a32", 0.55f),
         ["tile"] = ("e4e4df", 0.3f),
+        ["slate"] = ("55585c", 0.5f),
+        ["terrazzo"] = ("e9e5dc", 0.35f),
         ["concrete"] = ("b4b2ad", 0.85f),
         ["carpet"] = ("8d9aa5", 1.0f),
+        ["plaster_sand"] = ("e8dcc2", 0.9f),
+        ["plaster_grey"] = ("b9bbbb", 0.9f),
+        ["brick"] = ("9a4b33", 0.85f),
+        ["concrete_wall"] = ("a9a8a4", 0.85f),
+        ["wood_wall"] = ("b48a5a", 0.7f),
         ["ground"] = ("c5ccbb", 1.0f),
         [MaterialKeys.Frame] = ("fbfbf8", 0.45f),    // white frames
         [MaterialKeys.DoorLeaf] = ("ece6da", 0.55f),
@@ -42,6 +50,14 @@ public static class Materials
         var (color, roughness) = Presets.TryGetValue(key, out var preset) ? preset : Presets[MaterialKeys.Floor];
         // Named after the key, so materials are easy to find and replace after a glTF export (Blender).
         var material = new StandardMaterial3D { ResourceName = key, AlbedoColor = new Color(color), Roughness = roughness };
+        if (Presets.ContainsKey(key) && Textures.Create(key) is { } pattern)
+        {
+            // The texture carries the colour; UVs are metres, the pattern covers pattern.Size metres.
+            material.AlbedoColor = Colors.White;
+            material.AlbedoTexture = ImageTexture.CreateFromImage(pattern.Image);
+            material.Uv1Scale = new Vector3(1 / pattern.Size.X, 1 / pattern.Size.Y, 1);
+            material.TextureFilter = BaseMaterial3D.TextureFilterEnum.LinearWithMipmapsAnisotropic;
+        }
         if (key == MaterialKeys.Glass)
         {
             material.Transparency = BaseMaterial3D.TransparencyEnum.Alpha;
