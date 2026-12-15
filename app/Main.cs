@@ -56,7 +56,8 @@ public partial class Main : Control
 
         var furnitureTool = new FurnitureTool(_view, _context, library);
         _panel = new PropertiesPanel();
-        _panel.Init(_context, library, furnitureTool, AppSettings.Load());
+        var settings = AppSettings.Load();
+        _panel.Init(_context, library, furnitureTool, settings);
         columns.AddChild(_panel);
 
         var statusBar = new PanelContainer();
@@ -67,6 +68,12 @@ public partial class Main : Control
         _files = new ProjectFiles();
         _files.Init(_context);
         AddChild(_files);
+
+        var updater = new Update.Updater { Name = "Updater" };
+        updater.Init(settings, _files);
+        updater.StatusChanged += text => _status.Text = text.Length > 0 ? $"  {text}" : _status.Text;
+        AddChild(updater);
+        _toolbar.UpdateCheckRequested += updater.CheckNow;
 
         _exporter = new Exporter();
         _exporter.Init(_context, _view3D);

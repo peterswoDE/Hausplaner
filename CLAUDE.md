@@ -23,6 +23,7 @@ dotnet build Hausplaner.sln                      # alles bauen
 dotnet test  tests/Hausplaner.Core.Tests         # Core-Tests
 godot --path . --headless --build-solutions --quit   # Godot-Build prüfen (godot = Godot .NET im PATH)
 godot --path .                                   # App starten
+./scripts/build-release.ps1                      # Release: Export + Installer + latest.json (docs/07-release.md)
 ```
 
 Die Godot-SDK-Version in `Hausplaner.csproj` (`Godot.NET.Sdk/x.y.z`) und `config/features` in `project.godot`

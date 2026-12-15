@@ -122,7 +122,8 @@ public partial class ProjectFiles : Node
         }
     }
 
-    private void ConfirmDiscard(Action action)
+    /// <summary>Runs the action, after asking to save or discard unsaved changes if there are any.</summary>
+    public void ConfirmDiscard(Action action)
     {
         if (!_context.IsDirty)
         {

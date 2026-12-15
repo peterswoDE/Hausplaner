@@ -19,6 +19,7 @@ public partial class Toolbar : PanelContainer
     public event Action? NewRequested;
     public event Action? OpenRequested;
     public event Action? SaveRequested;
+    public event Action? UpdateCheckRequested;
     public event Action? ViewToggleRequested;
     public event Action<ExportKind>? ExportRequested;
 
@@ -34,6 +35,7 @@ public partial class Toolbar : PanelContainer
         box.AddChild(Action("Öffnen …", "Strg+O", () => OpenRequested?.Invoke()));
         box.AddChild(Action("Speichern", "Strg+S (Strg+Umschalt+S: unter neuem Namen)", () => SaveRequested?.Invoke()));
         box.AddChild(ExportMenu());
+        box.AddChild(Action("Updates …", $"Nach einer neuen Version suchen (installiert: {Update.Updater.InstalledVersion.ToString(3)})", () => UpdateCheckRequested?.Invoke()));
 
         box.AddChild(new HSeparator());
         box.AddChild(new Label { Text = "Werkzeuge" });

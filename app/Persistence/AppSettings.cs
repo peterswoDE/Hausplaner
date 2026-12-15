@@ -4,13 +4,24 @@ namespace Hausplaner.App.Persistence;
 
 /// <summary>
 /// Settings of the app itself (not of a project), stored in %APPDATA%/Hausplaner/einstellungen.json:
-/// the three wall thickness presets of the panel.
+/// the three wall thickness presets of the panel and the update check (docs/07-release.md).
 /// </summary>
 public sealed class AppSettings
 {
     public static readonly int[] DefaultWallPresets = [240, 115, 365];
 
     public int[] WallPresets { get; set; } = [.. DefaultWallPresets];
+
+    /// <summary>Look for a new version once a day after the start.</summary>
+    public bool CheckForUpdates { get; set; } = true;
+
+    /// <summary>Own manifest address instead of the built-in one (e.g. for testing); null = built-in.</summary>
+    public string? UpdateUrl { get; set; }
+
+    public DateTime? LastUpdateCheck { get; set; }
+
+    /// <summary>Version the user chose to skip; the automatic check stays quiet about it.</summary>
+    public string? SkippedVersion { get; set; }
 
     private static string FilePath =>
         Path.Combine(System.Environment.GetFolderPath(System.Environment.SpecialFolder.ApplicationData), "Hausplaner", "einstellungen.json");
