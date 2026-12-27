@@ -19,7 +19,8 @@ param(
     # Create the GitHub release v<Version> with installer and latest.json (needs the GitHub CLI "gh", logged in).
     [switch]$Publish,
     [string]$Notes = "",
-    [string]$Godot = "godot",
+    # Godot .NET console executable; empty = "godot" from PATH, else the winget / Scoop install.
+    [string]$Godot = "",
     [string]$Iscc = ""
 )
 
@@ -30,6 +31,33 @@ Set-Location $root
 $version = (Select-String -Path project.godot -Pattern '^config/version="(.+)"').Matches[0].Groups[1].Value
 if (-not $version) { throw "Keine Version in project.godot (application/config/version)." }
 Write-Host "Hausplaner $version"
+
+if ($Publish) {
+    # Windows PowerShell turns a native program's stderr into an error under "Stop"; gh reports via exit code.
+    $ErrorActionPreference = "Continue"
+    gh auth status 2>&1 | Out-Null
+    $loggedIn = $LASTEXITCODE -eq 0
+    gh release view "v$version" --repo $GitHubRepo 2>&1 | Out-Null
+    $exists = $LASTEXITCODE -eq 0
+    $ErrorActionPreference = "Stop"
+    if (-not $loggedIn) { throw "GitHub-CLI nicht angemeldet (gh auth login)." }
+    if ($exists) {
+        throw "Release v$version gibt es schon. Erst die Version in project.godot (application/config/version) erhöhen."
+    }
+}
+
+if (-not $Godot) {
+    $cmd = Get-Command godot -ErrorAction SilentlyContinue
+    if ($cmd) { $Godot = $cmd.Source }
+    else {
+        $roots = @("$env:LOCALAPPDATA\Microsoft\WinGet\Packages", "$env:USERPROFILE\scoop\apps", "$env:ProgramFiles\Godot")
+        $Godot = $roots | Where-Object { Test-Path $_ } |
+            ForEach-Object { Get-ChildItem $_ -Recurse -Filter "Godot_v*_mono_win64_console.exe" -ErrorAction SilentlyContinue } |
+            Sort-Object Name -Descending | Select-Object -First 1 -ExpandProperty FullName
+    }
+    if (-not $Godot) { throw "Godot .NET nicht gefunden; Pfad zur *_console.exe mit -Godot angeben." }
+}
+Write-Host "Godot: $Godot"
 
 if (-not $Iscc) {
     $candidates = @(
