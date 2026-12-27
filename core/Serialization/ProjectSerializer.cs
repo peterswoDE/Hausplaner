@@ -104,7 +104,7 @@ public static class ProjectSerializer
             Nodes = level.Nodes.Select(n => new NodeDto { Id = n.Id, X = n.X, Y = n.Y }).ToList(),
             Walls = level.Walls.Select(w => new WallDto
             {
-                Id = w.Id, A = w.A, B = w.B, Thickness = w.Thickness, Height = w.Height, LoadBearing = w.LoadBearing, ToRoof = w.ToRoof, Align = w.Align == WallAlign.Center ? null : w.Align, Locked = w.Locked ? true : null, Material = w.Material,
+                Id = w.Id, A = w.A, B = w.B, Thickness = w.Thickness, Height = w.Height, LoadBearing = w.LoadBearing, ToRoof = w.ToRoof, Align = w.Align == WallAlign.Center ? null : w.Align, Locked = w.Locked ? true : null, Material = w.Material, Bias = w.Bias == 0 ? null : w.Bias,
             }).ToList(),
             Stairs = level.Stairs.Select(s => new StairDto
             {
@@ -172,7 +172,7 @@ public static class ProjectSerializer
                     throw new ProjectFormatException($"Wand '{w.Id}' verweist auf einen unbekannten Knoten.");
                 if (w.Thickness <= 0) throw new ProjectFormatException($"Wand '{w.Id}' hat keine gültige Dicke.");
                 if (w.Align is { } align && !Enum.IsDefined(align)) throw new ProjectFormatException($"Wand '{w.Id}' hat eine ungültige Ausrichtung.");
-                level.WallList.Add(new Wall(w.Id, w.A, w.B, w.Thickness, w.Height, w.LoadBearing, w.ToRoof, w.Align ?? WallAlign.Center, w.Locked ?? false, w.Material is { Length: > 0 } m ? m : null));
+                level.WallList.Add(new Wall(w.Id, w.A, w.B, w.Thickness, w.Height, w.LoadBearing, w.ToRoof, w.Align ?? WallAlign.Center, w.Locked ?? false, w.Material is { Length: > 0 } m ? m : null, w.Bias ?? 0));
             }
             foreach (var o in l.Openings)
             {

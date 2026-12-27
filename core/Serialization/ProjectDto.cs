@@ -97,6 +97,7 @@ internal sealed class WallDto
     public WallAlign? Align { get; set; } // optional (missing = center)
     public bool? Locked { get; set; } // optional, written only when true
     public string? Material { get; set; } // optional, written only when not white plaster
+    public int? Bias { get; set; } // optional, written only when not 0 (wall thickened to one side, half millimetres)
 }
 
 internal sealed class OpeningDto

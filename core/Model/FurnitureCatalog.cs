@@ -25,6 +25,12 @@ public static class FurnitureCatalog
     public const string Dark = "furniture_dark";
     public const string Ceramic = "furniture_ceramic";
 
+    /// <summary>Key of the installation lining (Vorwand): a plastered block in front of a wall that hides pipes.</summary>
+    public const string Lining = "lining";
+
+    /// <summary>The lining is plastered like a wall (same material key as walls in the 3D view).</summary>
+    public const string LiningMaterial = "wall";
+
     public static IReadOnlyList<FurnitureType> All { get; } =
     [
         new("sofa", "Sofa", "Wohnen", 2200, 950, 850, (w, d, h) => Seating(w, d, h)),
@@ -45,7 +51,10 @@ public static class FurnitureCatalog
         new("shower", "Duschwanne", "Bad", 900, 900, 100, (w, d, h) => Tub(w, d, h)),
         new("washbasin", "Waschtisch", "Bad", 600, 450, 850, (w, d, h) => Washbasin(w, d, h)),
         new("toilet", "WC", "Bad", 380, 650, 800, (w, d, h) => Toilet(w, d, h)),
+        new(Lining, "Vorwand (Leitungen)", "Ausbau", 1200, 200, 1200, (w, d, h) => [new(-w / 2, w / 2, -d / 2, d / 2, 0, h, LiningMaterial)]),
     ];
+
+    public static bool IsLining(Furniture f) => f.Type == Lining;
 
     public static FurnitureType? Find(string key) => All.FirstOrDefault(t => t.Key == key);
 

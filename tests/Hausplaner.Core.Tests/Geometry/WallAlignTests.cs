@@ -28,6 +28,74 @@ public class WallAlignTests
     }
 
     [Theory]
+    [InlineData(WallAlign.Center, true, -100, 175)]
+    [InlineData(WallAlign.Center, false, -175, 100)]
+    [InlineData(WallAlign.Left, true, 0, 275)]
+    [InlineData(WallAlign.Left, false, -75, 200)]
+    [InlineData(WallAlign.Right, true, -200, 75)]
+    [InlineData(WallAlign.Right, false, -275, 0)]
+    public void ThickenToOneSide_OtherFaceStays(WallAlign align, bool left, double minY, double maxY)
+    {
+        var plan = new Plan();
+        plan.Stack.Execute(new AddWallCommand(plan.Project, plan.Level.Id, new(0, 0), new(1000, 0), 200, align: align));
+        var id = plan.Level.Walls[0].Id;
+
+        Assert.True(plan.Stack.Execute(new ThickenWallCommand(plan.Project, plan.Level.Id, id, 75, left)));
+
+        Assert.Equal(275, plan.Level.Walls[0].Thickness);
+        Assert.Equal((0, minY, 1000, maxY), Bounds(WallOutlines.Compute(plan.Level).Walls[id]));
+        plan.Stack.Undo();
+        Assert.Equal((200, 0), (plan.Level.Walls[0].Thickness, plan.Level.Walls[0].Bias));
+    }
+
+    [Fact]
+    public void Thicken_ThenThin_BackToTheStart_AndNotBelowTheOtherSide()
+    {
+        var plan = new Plan();
+        plan.Stack.Execute(new AddWallCommand(plan.Project, plan.Level.Id, new(0, 0), new(1000, 0), 200));
+        var id = plan.Level.Walls[0].Id;
+
+        Assert.True(plan.Stack.Execute(new ThickenWallCommand(plan.Project, plan.Level.Id, id, 150, left: true)));
+        Assert.True(plan.Stack.Execute(new ThickenWallCommand(plan.Project, plan.Level.Id, id, -150, left: true)));
+        Assert.Equal((200, 0), (plan.Level.Walls[0].Thickness, plan.Level.Walls[0].Bias));
+        // The left half is 100 mm: thinning it by more would put the face past the axis's other side.
+        Assert.False(plan.Stack.Execute(new ThickenWallCommand(plan.Project, plan.Level.Id, id, -150, left: true)));
+    }
+
+    [Fact]
+    public void ThickenedWall_RoundTrips_AndWorksOnReversedWalls()
+    {
+        var plan = new Plan();
+        plan.Stack.Execute(new AddWallCommand(plan.Project, plan.Level.Id, new(0, 0), new(4000, 0), 240));
+        var id = plan.Level.Walls[0].Id;
+        plan.Stack.Execute(new ThickenWallCommand(plan.Project, plan.Level.Id, id, 125, left: false));
+        var before = WallOutlines.Compute(plan.Level).Walls[id];
+
+        var loaded = ProjectSerializer.Deserialize(ProjectSerializer.Serialize(plan.Project));
+        Assert.Equal(plan.Level.Walls[0], loaded.Levels[0].Walls[0]);
+
+        // A wall drawn on into the same line joins the piece; drawn the other way round it must match the mirrored bias.
+        plan.Stack.Execute(new AddWallCommand(plan.Project, plan.Level.Id, new(6000, 0), new(4000, 0), 240));
+        var piece = plan.Level.Walls.Single(w => w.Id != id).Id;
+        Assert.True(plan.Stack.Execute(new ThickenWallCommand(plan.Project, plan.Level.Id, piece, 125, left: true)));
+        Assert.Equal((0, -245, 6000, 120), Bounds(WallOutlines.Compute(plan.Level).Walls.Values.SelectMany(p => p)));
+        Assert.Equal(-245, Bounds(before).MinY);
+    }
+
+    [Fact]
+    public void SetAlign_ResetsTheOneSidedThickening()
+    {
+        var plan = new Plan();
+        plan.Stack.Execute(new AddWallCommand(plan.Project, plan.Level.Id, new(0, 0), new(1000, 0), 200));
+        var id = plan.Level.Walls[0].Id;
+        plan.Stack.Execute(new ThickenWallCommand(plan.Project, plan.Level.Id, id, 100, left: true));
+
+        plan.Stack.Execute(new SetWallAlignCommand(plan.Project, plan.Level.Id, [id], WallAlign.Left));
+
+        Assert.Equal((0, 0, 1000, 300), Bounds(WallOutlines.Compute(plan.Level).Walls[id]));
+    }
+
+    [Theory]
     [InlineData(0, 0, 6000, 4000)]
     [InlineData(6000, 4000, 0, 0)] // drawn the other way round: same result
     [InlineData(0, 4000, 6000, 0)]

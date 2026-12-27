@@ -170,7 +170,7 @@ public sealed class SetWallAlignCommand(Project project, string levelId, IReadOn
         for (var i = 0; i < walls.Count; i++)
         {
             if (!wallIds.Contains(walls[i].Id) || walls[i].Align == align) continue;
-            walls[i] = walls[i] with { Align = align };
+            walls[i] = walls[i] with { Align = align, Bias = 0 };
             changed = true;
         }
         return changed;
@@ -190,6 +190,25 @@ public sealed class SetWallThicknessCommand(Project project, string levelId, IRe
         var walls = level.WallList;
         for (var i = 0; i < walls.Count; i++)
             if (ids.Contains(walls[i].Id)) walls[i] = walls[i] with { Thickness = thickness };
+        return true;
+    }
+}
+
+/// <summary>
+/// Makes walls thicker (or thinner) on one side only – left or right of each wall's direction A→B – e.g. for a lining
+/// for pipes; the other face stays flush.
+/// </summary>
+public sealed class ThickenWallCommand(Project project, string levelId, string wallId, int delta, bool left)
+    : LevelEditCommand(project, levelId)
+{
+    public override string Description => delta >= 0 ? "Wand einseitig verdicken" : "Wand einseitig verdünnen";
+
+    protected override bool Apply(Level level)
+    {
+        var walls = level.WallList;
+        var i = walls.FindIndex(w => w.Id == wallId);
+        if (i < 0 || delta == 0 || walls[i].Thickened(delta, left) is not { } changed) return false;
+        walls[i] = changed;
         return true;
     }
 }
