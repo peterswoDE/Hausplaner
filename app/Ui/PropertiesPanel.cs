@@ -84,6 +84,8 @@ public partial class PropertiesPanel : PanelContainer
     private VBoxContainer _presetEdit = null!;
     private Label _wallAlignLabel = null!;
     private OptionButton _wallAlign = null!;
+    private VBoxContainer _thickenBox = null!;
+    private SpinBox _thickenBy = null!;
     private Label _openingFormatLabel = null!;
     private OptionButton _openingFormat = null!;
     private Label _zoneEdgeLabel = null!;
@@ -261,6 +263,35 @@ public partial class PropertiesPanel : PanelContainer
         for (var i = 0; i < 3; i++) _wallAlign.AddItem("", i);
         _wallAlign.ItemSelected += OnWallAlignSelected;
         _thicknessBox.AddChild(_wallAlign);
+        _thickenBox = new VBoxContainer();
+        _thicknessBox.AddChild(_thickenBox);
+        _thickenBox.AddChild(new Label
+        {
+            Text = "Einseitig dicker (z. B. Vorbau für Leitungen)", AutowrapMode = TextServer.AutowrapMode.WordSmart,
+        });
+        var thickenRow = new HBoxContainer();
+        _thickenBox.AddChild(thickenRow);
+        _thickenBy = new SpinBox
+        {
+            MinValue = -500, MaxValue = 1000, Step = 5, Value = 100, Suffix = "mm", SizeFlagsHorizontal = SizeFlags.ExpandFill,
+            TooltipText = "Um so viel wird die Wand auf der gewählten Seite dicker (negativ: dünner); die andere Seite bleibt.",
+        };
+        thickenRow.AddChild(_thickenBy);
+        foreach (var (text, left) in new[] { ("Links", true), ("Rechts", false) })
+        {
+            var button = new Button
+            {
+                Text = text, FocusMode = FocusModeEnum.None,
+                TooltipText = $"Wand {(left ? "links" : "rechts")} der Pfeilrichtung dicker machen",
+            };
+            button.Pressed += () =>
+            {
+                if (_context.SelectedWallId is not { } id) return;
+                if (!_context.Stack.Execute(new ThickenWallCommand(_context.Project, _context.LevelId, id, (int)Math.Round(_thickenBy.Value), left)))
+                    Refresh();
+            };
+            thickenRow.AddChild(button);
+        }
         _loadBearing = new CheckBox
         {
             Text = "Tragende Wand", FocusMode = FocusModeEnum.None,
@@ -830,6 +861,7 @@ public partial class PropertiesPanel : PanelContainer
         _libraryBox.Visible = false;
         _toRoof.Visible = false;
         _locked.Visible = false;
+        _thickenBox.Visible = false;
         _wallMaterialLabel.Visible = _wallMaterial.Visible = false;
         _zoneMaterial.Visible = false;
         _wallAngleLabel.Visible = _wallAngle.Visible = false;
@@ -858,6 +890,7 @@ public partial class PropertiesPanel : PanelContainer
             _loadBearing.ButtonPressed = wall.LoadBearing;
             _toRoof.Visible = true;
             _toRoof.ButtonPressed = wall.ToRoof;
+            _thickenBox.Visible = true;
             _locked.Visible = true;
             _locked.ButtonPressed = wall.Locked;
             _wallMaterialLabel.Visible = _wallMaterial.Visible = true;

@@ -474,6 +474,14 @@ public partial class FloorPlanView : Control
     public void DrawFurniture(Furniture f, Color line, float alpha = 1)
     {
         var footprint = FurniturePlacement.Footprint(f);
+        if (FurnitureCatalog.IsLining(f))
+        {
+            // Installation lining: built like a wall, so drawn like one (lighter, as it does not reach the ceiling).
+            FillPolygon(footprint, WallFill with { A = 0.55f * alpha });
+            OutlinePolygon(footprint, WallFill with { A = alpha }, 1.5f);
+            if (line != FurnitureLine) OutlinePolygon(footprint, line with { A = line.A * alpha }, 2);
+            return;
+        }
         FillPolygon(footprint, FurnitureFill with { A = 0.92f * alpha });
         var color = line with { A = line.A * alpha };
         foreach (var outline in Hausplaner.Core.Meshing.FurnitureMesher.PlanOutlines(f)) OutlinePolygon(outline, color, 1);

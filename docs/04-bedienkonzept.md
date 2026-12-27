@@ -43,7 +43,7 @@ Ist ein Werkzeug aktiv und nichts ausgewählt, zeigt das Panel rechts seine Eins
   „Oberfläche (3D)“ (Putz weiß/sand/grau, Klinker, Sichtbeton, Holzverschalung). Ohne Auswahl im Auswählen-Werkzeug:
   Geschoss-Einstellungen und „Nordrichtung (ganzes Haus)“ in Grad gegen den Uhrzeigersinn; der Nordpfeil steht oben
   rechts im Grundriss (auch im Export).
-- **Fenster:** Breite, Höhe, Brüstung. **Podest:** Höhe und Kante. **Treppe:** Breite, „Freitragend (nur Stufen)“, Spiegeln / Umkehren / Drehen, „Zwischenpodest einfügen“ (gerade Treppe), je Podest „nach Stufe n“ zum Verschieben, ✕ entfernt ein Zwischenpodest. **Dach:** Form und Neigung.
+- **Fenster:** Breite, Höhe, Brüstung. **Podest:** Höhe und Kante. **Wand:** zusätzlich „Einseitig dicker“: Maß eingeben, „Links“/„Rechts“ (zur Pfeilrichtung) macht die Wand nur auf dieser Seite dicker (negativ: dünner). **Vorwand:** im Möbel-Katalog unter „Ausbau“. **Treppe:** Breite, „Freitragend (nur Stufen)“, Spiegeln / Umkehren / Drehen, „Zwischenpodest einfügen“ (gerade Treppe), je Podest „nach Stufe n“ zum Verschieben, ✕ entfernt ein Zwischenpodest. **Dach:** Form und Neigung.
 - Wird eine ausgewählte Tür/ein Fenster/ein Dach geändert, gilt das auch als Vorgabe für das nächste.
 
 ## Rückmeldung beim Zeichnen

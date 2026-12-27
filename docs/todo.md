@@ -36,3 +36,6 @@ in `05-roadmap.md`.
       übereinander bauen kann.
 - [x] **Leitungen:** Leitungen (z. B. Abwasser) markieren; sie werden im Geschoss darüber angedeutet, um
       Wasserwege zu planen.
+- [x] **Mehr Türarten:** Doppeltür, Schiebetür vor der Wand, Schiebetür in der Wand, Pendeltür, Glaseinsatz.
+- [x] **Treppen bearbeiten:** Spiegeln, Umkehren, Drehen, Zwischenpodest einfügen/entfernen, Podest verschieben.
+- [x] **Vorbauten für Leitungen:** Wand einseitig verdicken; Vorwand-Element (Länge, Tiefe, Höhe frei) im Katalog.

@@ -54,7 +54,7 @@ IDs sind kurze Strings (`"w_8f3a"`), stabil über Speichern/Laden.
 ## WallNode, Wall
 
 - `WallNode { id, x, y }`
-- `Wall { id, a, b, thickness, height?, loadBearing, toRoof, align?, locked?, material? }`, `a`/`b` sind Knoten-IDs, `height` null = Level-Standard.
+- `Wall { id, a, b, thickness, height?, loadBearing, toRoof, align?, locked?, material?, bias? }`, `a`/`b` sind Knoten-IDs, `height` null = Level-Standard.
   `loadBearing` (ab M6, fehlt = `false`): tragende Wand, wird dunkler gezeichnet und in neue Geschosse übernommen.
   `toRoof` („Bis unters Dach“, fehlt = `false`): unter einem Dach des Geschosses folgt die Wandoberkante der
   Dachunterseite (Giebel, Kniestock, hohe Pultseite). Wird beim Anlegen eines Dachs für die Traufwände gesetzt
@@ -64,6 +64,10 @@ IDs sind kurze Strings (`"w_8f3a"`), stabil über Speichern/Laden.
   `center` mittig, `left` ganz links, `right` ganz rechts der Achse. Bei `left`/`right` ist die Achse eine Wandkante;
   eine dickere Wand wächst nur zur anderen Seite, die Kante bleibt bündig (z. B. Außenmaß beim Raum-Werkzeug).
   Beim Zusammenführen kollinearer Wände muss die Lage (in gemeinsamer Richtung) übereinstimmen.
+  `bias` (nur geschrieben, wenn ≠ 0): Verschiebung des Wandkörpers nach links von `a`→`b` über `align` hinaus, in
+  **halben Millimetern** (bleibt so auch bei ungeraden Maßen ganzzahlig). Entsteht durch „Einseitig dicker“
+  (`Wall.Thickened`): die Wand wächst nur auf einer Seite, die andere Wandkante bleibt stehen (z. B. Vorbau für
+  Leitungen). Ein neues `align` setzt `bias` auf 0; beim Zusammenführen muss es (in gemeinsamer Richtung) gleich sein.
   `locked` („Fixiert“, nur geschrieben wenn `true`): Verschieben der Wand oder eines ihrer Knoten wird abgelehnt.
   `material` (nur geschrieben, wenn nicht Putz weiß): Oberfläche der ganzen Wand im 3D, Schlüssel aus
   `Model/MaterialCatalog.Walls` (`plaster_sand`, `plaster_grey`, `brick`, `concrete_wall`, `wood_wall`). Wände mit
@@ -202,6 +206,9 @@ auf dessen Wänden es liegt.
   der Rücken zeigt nach +Y, die Vorderseite nach −Y.
 - `width`/`depth`/`height` 10–20 000 mm. Eingebaute Formen werden aus Quadern auf diese Maße skaliert, importierte
   Modelle (glTF: Y oben, Vorderseite +Z) auf ihre Bounding Box gestreckt.
+- `lining` („Vorwand (Leitungen)“, Kategorie Ausbau) ist eine Installations-Vorwand: ein verputzter Quader (im 3D mit
+  dem Wandmaterial, im Grundriss wie eine Wand, nur heller), frei in Länge, Tiefe und Höhe, mit dem Rücken an die Wand
+  gefangen wie ein Möbel. Für einen Vorbau über die ganze Wand stattdessen die Wand einseitig verdicken (`bias`).
 - Ein Möbel steht auf der Bodenhöhe an seiner Mitte (Bodenzonen zählen mit, `FurnitureLayout.FloorHeightAt`).
 - Wandfang (`FurniturePlacement.SnapToWall`): innerhalb von 400 mm einer Wandseite rückt das Möbel mit dem Rücken
   an die Wand und dreht sich entsprechend.
