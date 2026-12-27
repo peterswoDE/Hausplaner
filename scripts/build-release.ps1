@@ -1,4 +1,4 @@
-<#
+﻿<#
 .SYNOPSIS
   Builds a Hausplaner release: Godot export, Inno Setup installer and latest.json for the auto-update
   (docs/07-release.md).
