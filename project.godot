@@ -21,7 +21,7 @@ project/assembly_name="Hausplaner"
 [hausplaner]
 
 ; Address of latest.json for the auto-update (docs/07-release.md); empty = no update server.
-update/manifest_url=""
+update/manifest_url="https://github.com/peterswoDE/Hausplaner/releases/latest/download/latest.json"
 
 [rendering]
 

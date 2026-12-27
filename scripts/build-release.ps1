@@ -4,15 +4,20 @@
   (docs/07-release.md).
 
 .EXAMPLE
-  ./scripts/build-release.ps1 -DownloadBaseUrl "https://example.org/hausplaner/" -Notes "Neu: Begehen, Materialien"
+  ./scripts/build-release.ps1 -Notes "Neu: Begehen, Materialien"            # build only
+  ./scripts/build-release.ps1 -Notes "Neu: Begehen, Materialien" -Publish   # build + GitHub release v<Version>
 
 .NOTES
   Needs: Godot .NET with the matching export templates (Editor → Export-Vorlagen verwalten), Inno Setup 6.
   The version comes from project.godot (application/config/version).
 #>
 param(
-    # Where the installer will be downloadable; the installer's file name is appended. Must be https.
+    # GitHub repository (owner/name) that hosts the releases; must be public, the app downloads without login.
+    [string]$GitHubRepo = "peterswoDE/Hausplaner",
+    # Other download location instead of GitHub (https); the installer's file name is appended.
     [string]$DownloadBaseUrl = "",
+    # Create the GitHub release v<Version> with installer and latest.json (needs the GitHub CLI "gh", logged in).
+    [switch]$Publish,
     [string]$Notes = "",
     [string]$Godot = "godot",
     [string]$Iscc = ""
@@ -55,12 +60,20 @@ $setup = Join-Path $dist "Hausplaner-Setup-$version.exe"
 
 # 3. Update manifest
 $sha = (Get-FileHash -Algorithm SHA256 $setup).Hash.ToLowerInvariant()
-if ($DownloadBaseUrl) {
-    $url = $DownloadBaseUrl.TrimEnd('/') + "/" + (Split-Path -Leaf $setup)
-    $manifest = [ordered]@{ version = $version; url = $url; sha256 = $sha; notes = $Notes }
-    $manifest | ConvertTo-Json | Set-Content -Encoding utf8 (Join-Path $dist "latest.json")
-    Write-Host "latest.json geschrieben ($url)"
-} else {
-    Write-Host "Ohne -DownloadBaseUrl kein latest.json (SHA-256: $sha)."
+if (-not $DownloadBaseUrl) { $DownloadBaseUrl = "https://github.com/$GitHubRepo/releases/download/v$version" }
+$url = $DownloadBaseUrl.TrimEnd('/') + "/" + (Split-Path -Leaf $setup)
+$manifest = [ordered]@{ version = $version; url = $url; sha256 = $sha; notes = $Notes }
+$latest = Join-Path $dist "latest.json"
+# UTF-8 without BOM: the app's JSON parser must not see a byte order mark.
+[System.IO.File]::WriteAllText($latest, ($manifest | ConvertTo-Json), (New-Object System.Text.UTF8Encoding $false))
+Write-Host "latest.json geschrieben ($url)"
+
+# 4. GitHub release (the app finds it via releases/latest/download/latest.json)
+if ($Publish) {
+    $title = "Hausplaner $version"
+    $body = if ($Notes) { $Notes } else { $title }
+    gh release create "v$version" $setup $latest --repo $GitHubRepo --title $title --notes $body
+    if ($LASTEXITCODE -ne 0) { throw "GitHub-Release fehlgeschlagen." }
+    Write-Host "Veröffentlicht: https://github.com/$GitHubRepo/releases/tag/v$version"
 }
 Write-Host "Fertig: $setup"
