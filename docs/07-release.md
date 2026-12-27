@@ -11,9 +11,9 @@ im Tooltip von „Updates …“, das Build-Skript übernimmt sie für Installer
 ```
 Vorher die Version in `project.godot` erhöhen – die App bietet nur neuere Versionen an.
 1. Core-Tests laufen (`dotnet test`); bei Fehlern bricht das Skript ab.
-2. Godot exportiert das Preset „Windows Desktop“ (`export_presets.cfg`, im Repo) nach `build/windows/`. Godot wird über `PATH` oder die winget-/Scoop-Installation
-   gefunden, sonst mit `-Godot <Pfad zur *_console.exe>` angeben
-   (`Hausplaner.exe` + `data_Hausplaner_windows_x86_64/` mit den .NET-Assemblies). Dafür müssen die
+2. Godot exportiert das Preset „Windows Desktop“ (`export_presets.cfg`, im Repo) nach `build/windows/`
+   (`Hausplaner.exe` + `data_Hausplaner_windows_x86_64/` mit den .NET-Assemblies). Godot wird über `PATH` oder die
+   winget-/Scoop-Installation gefunden, sonst mit `-Godot <Pfad zur *_console.exe>` angeben. Dafür müssen die
    **Export-Vorlagen** der installierten Godot-Version installiert sein (Godot-Editor → Editor → Export-Vorlagen verwalten).
 3. Inno Setup 6 (`ISCC.exe`, wird in den üblichen Ordnern gesucht oder mit `-Iscc` angegeben) baut aus
    `installer/Hausplaner.iss` den Installer `dist/Hausplaner-Setup-<Version>.exe`.
