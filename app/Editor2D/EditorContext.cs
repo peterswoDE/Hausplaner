@@ -109,6 +109,11 @@ public sealed class EditorContext
     /// <summary>Kind of opening the door tool inserts: door, passage or gate (garage door).</summary>
     public OpeningKind NewDoorKind { get; set; } = OpeningKind.Door;
 
+    /// <summary>Style and glazing of new doors.</summary>
+    public DoorStyle NewDoorStyle { get; set; } = DoorStyle.Single;
+
+    public bool NewDoorGlazed { get; set; }
+
     public int NewDoorWidth { get; set; } = Opening.DefaultDoorWidth;
     public int NewDoorHeight { get; set; } = Opening.DefaultDoorHeight;
     public int NewGateWidth { get; set; } = Opening.DefaultGateWidth;

@@ -33,6 +33,10 @@ public partial class PropertiesPanel : PanelContainer
     private Label _openingSillLabel = null!;
     private SpinBox _openingSill = null!;
     private HBoxContainer _doorButtons = null!;
+    private Button _doorHinge = null!;
+    private VBoxContainer _doorStyleBox = null!;
+    private OptionButton _doorStyle = null!;
+    private CheckBox _doorGlazed = null!;
     private CheckBox _loadBearing = null!;
     private CheckBox _toRoof = null!;
     private CheckBox _locked = null!;
@@ -49,6 +53,11 @@ public partial class PropertiesPanel : PanelContainer
     private VBoxContainer _stairBox = null!;
     private SpinBox _stairWidth = null!;
     private CheckBox _stairFloating = null!;
+    private VBoxContainer _stairEdit = null!;
+    private Button _stairLanding = null!;
+    private readonly HBoxContainer[] _landingRows = new HBoxContainer[2];
+    private readonly Label[] _landingLabels = new Label[2];
+    private readonly SpinBox[] _landingSteps = new SpinBox[2];
     private VBoxContainer _levelBox = null!;
     private SpinBox _northAngle = null!;
     private LineEdit _levelName = null!;
@@ -81,6 +90,7 @@ public partial class PropertiesPanel : PanelContainer
 
     /// <summary>Standard sizes (Rohbaumaß) offered for doors and garage doors, width × height in mm.</summary>
     private static readonly (int Width, int Height)[] DoorFormats = [(635, 2010), (760, 2010), (885, 2010), (1010, 2010), (1135, 2010), (885, 2135), (1010, 2135)];
+    private static readonly (int Width, int Height)[] DoubleDoorFormats = [(1260, 2010), (1385, 2010), (1510, 2010), (1760, 2010), (2010, 2010), (1510, 2135), (1760, 2135)];
     private static readonly (int Width, int Height)[] GateFormats = [(2375, 2000), (2500, 2125), (2750, 2125), (3000, 2125), (5000, 2125)];
 
     public void Init(EditorContext context, FurnitureLibrary models, FurnitureTool furnitureTool, AppSettings settings)
@@ -163,6 +173,20 @@ public partial class PropertiesPanel : PanelContainer
         _openingKind.AddItem("Garagentor", (int)OpeningKind.Gate);
         _openingKind.ItemSelected += i => SetOpening(kind: (OpeningKind)_openingKind.GetItemId((int)i));
         _openingBox.AddChild(_openingKind);
+        _doorStyleBox = new VBoxContainer();
+        _openingBox.AddChild(_doorStyleBox);
+        _doorStyleBox.AddChild(new Label { Text = "Türart" });
+        _doorStyle = new OptionButton();
+        _doorStyle.AddItem("Drehtür (einflügelig)", (int)DoorStyle.Single);
+        _doorStyle.AddItem("Doppeltür (zweiflügelig)", (int)DoorStyle.Double);
+        _doorStyle.AddItem("Schiebetür vor der Wand", (int)DoorStyle.Sliding);
+        _doorStyle.AddItem("Schiebetür in der Wand", (int)DoorStyle.Pocket);
+        _doorStyle.AddItem("Pendeltür (schwingt in beide Richtungen)", (int)DoorStyle.Swing);
+        _doorStyle.ItemSelected += i => OnDoorStyleSelected((DoorStyle)_doorStyle.GetItemId((int)i));
+        _doorStyleBox.AddChild(_doorStyle);
+        _doorGlazed = new CheckBox { Text = "Mit Glaseinsatz", TooltipText = "Türblatt mit Glasscheibe (3D-Ansicht)" };
+        _doorGlazed.Toggled += on => SetOpening(glazed: on);
+        _doorStyleBox.AddChild(_doorGlazed);
         _openingFormatLabel = new Label { Text = "Format (Rohbaumaß)" };
         _openingBox.AddChild(_openingFormatLabel);
         _openingFormat = new OptionButton();
@@ -179,10 +203,10 @@ public partial class PropertiesPanel : PanelContainer
         _openingBox.AddChild(_doorButtons);
         var swing = new Button { Text = "Aufschlag", TooltipText = "Tür zur anderen Wandseite öffnen", FocusMode = FocusModeEnum.None, SizeFlagsHorizontal = SizeFlags.ExpandFill };
         swing.Pressed += () => { if (_context.SelectedOpening is { } o) SetOpening(flip: !o.Flip); };
-        var hinge = new Button { Text = "Anschlag", TooltipText = "Band (Scharnier) auf die andere Seite", FocusMode = FocusModeEnum.None, SizeFlagsHorizontal = SizeFlags.ExpandFill };
-        hinge.Pressed += () => { if (_context.SelectedOpening is { } o) SetOpening(hingeAtB: !o.HingeAtB); };
+        _doorHinge = new Button { Text = "Anschlag", TooltipText = "Band (Scharnier) auf die andere Seite", FocusMode = FocusModeEnum.None, SizeFlagsHorizontal = SizeFlags.ExpandFill };
+        _doorHinge.Pressed += () => { if (_context.SelectedOpening is { } o) SetOpening(hingeAtB: !o.HingeAtB); };
         _doorButtons.AddChild(swing);
-        _doorButtons.AddChild(hinge);
+        _doorButtons.AddChild(_doorHinge);
 
         _info = new Label { AutowrapMode = TextServer.AutowrapMode.WordSmart };
         box.AddChild(_info);
@@ -330,6 +354,7 @@ public partial class PropertiesPanel : PanelContainer
         };
         _stairFloating.Toggled += OnStairFloatingToggled;
         _stairBox.AddChild(_stairFloating);
+        BuildStairEdit();
 
         _pipeBox = new VBoxContainer();
         box.AddChild(_pipeBox);
@@ -565,18 +590,37 @@ public partial class PropertiesPanel : PanelContainer
         if (_updating) return;
         var id = _openingFormat.GetItemId((int)index);
         if (id < 0) return; // "Eigene Maße"
-        var gate = (_context.SelectedOpening?.Kind ?? _context.NewDoorKind) == OpeningKind.Gate;
-        var (w, h) = (gate ? GateFormats : DoorFormats)[id];
+        var kind = _context.SelectedOpening?.Kind ?? _context.NewDoorKind;
+        var gate = kind == OpeningKind.Gate;
+        var (w, h) = FormatsFor(kind, _context.SelectedOpening?.Style ?? _context.NewDoorStyle)[id];
         if (_context.SelectedOpeningId is not null) SetOpening(width: w, height: h);
         else if (gate) (_context.NewGateWidth, _context.NewGateHeight) = (w, h);
         else (_context.NewDoorWidth, _context.NewDoorHeight) = (w, h);
         Refresh();
     }
 
-    private void FillOpeningFormats(OpeningKind kind, int width, int height)
+    private static (int Width, int Height)[] FormatsFor(OpeningKind kind, DoorStyle style) =>
+        kind == OpeningKind.Gate ? GateFormats : style == DoorStyle.Double ? DoubleDoorFormats : DoorFormats;
+
+    /// <summary>
+    /// New door style; a double door gets a double door width, back to one leaf the standard width (sliding doors keep
+    /// theirs).
+    /// </summary>
+    private void OnDoorStyleSelected(DoorStyle style)
+    {
+        if (_updating) return;
+        var width = _context.SelectedOpening?.Width ?? _context.NewDoorWidth;
+        int? newWidth = style == DoorStyle.Double && width < 1200 ? Opening.DefaultDoubleDoorWidth
+            : style is DoorStyle.Single or DoorStyle.Swing && width >= 1200 ? Opening.DefaultDoorWidth
+            : null;
+        SetOpening(width: newWidth, style: style);
+        Refresh();
+    }
+
+    private void FillOpeningFormats(OpeningKind kind, int width, int height, DoorStyle style)
     {
         _openingFormat.Clear();
-        var formats = kind == OpeningKind.Gate ? GateFormats : DoorFormats;
+        var formats = FormatsFor(kind, style);
         var selected = -1;
         for (var i = 0; i < formats.Length; i++)
         {
@@ -662,6 +706,87 @@ public partial class PropertiesPanel : PanelContainer
         }
     }
 
+    /// <summary>Buttons to mirror, reverse, rotate and add landings, and per landing the step it lies after.</summary>
+    private void BuildStairEdit()
+    {
+        _stairEdit = new VBoxContainer();
+        _stairBox.AddChild(_stairEdit);
+        var row = new HBoxContainer();
+        _stairEdit.AddChild(row);
+        Button StairButton(string text, string tooltip, Func<IReadOnlyList<Point2>, int, IReadOnlyList<Point2>?> change, string description)
+        {
+            var button = new Button { Text = text, TooltipText = tooltip, FocusMode = FocusModeEnum.None, SizeFlagsHorizontal = SizeFlags.ExpandFill };
+            button.Pressed += () =>
+            {
+                if (_context.Level.FindStair(_context.SelectedStairId ?? "") is { } s && change(s.Path, s.Width) is { } path)
+                    EditStairPath(path, description);
+            };
+            return button;
+        }
+        row.AddChild(StairButton("Spiegeln", "Treppe zur anderen Seite abknicken lassen (L, U)", (p, _) => StairLayout.Mirror(p), "Treppe spiegeln"));
+        row.AddChild(StairButton("Umkehren", "Laufrichtung umdrehen: unten und oben tauschen", (p, _) => StairLayout.Reverse(p), "Treppe umkehren"));
+        row.AddChild(StairButton("Drehen", "Um 90° drehen", (p, _) => StairLayout.Rotate(p), "Treppe drehen"));
+        _stairLanding = StairButton("Zwischenpodest einfügen", "Podest in der Mitte der geraden Treppe; die Treppe wird um die Podesttiefe länger",
+            (p, w) => StairLayout.AddLanding(p, w), "Zwischenpodest einfügen");
+        _stairEdit.AddChild(_stairLanding);
+        for (var i = 0; i < _landingRows.Length; i++)
+        {
+            var landing = i + 1;
+            _landingRows[i] = new HBoxContainer();
+            _stairEdit.AddChild(_landingRows[i]);
+            _landingLabels[i] = new Label { SizeFlagsHorizontal = SizeFlags.ExpandFill };
+            _landingRows[i].AddChild(_landingLabels[i]);
+            _landingSteps[i] = new SpinBox { MinValue = 1, MaxValue = 30, Step = 1, TooltipText = "Stufen vor dem Podest – das Podest wandert die Treppe hinauf oder hinunter" };
+            _landingSteps[i].ValueChanged += v => OnLandingStepsChanged(landing, (int)Math.Round(v));
+            _landingRows[i].AddChild(_landingSteps[i]);
+            var remove = new Button { Text = "✕", TooltipText = "Zwischenpodest entfernen", FocusMode = FocusModeEnum.None };
+            remove.Pressed += () =>
+            {
+                if (_context.Level.FindStair(_context.SelectedStairId ?? "") is { } s && StairLayout.RemoveLanding(s.Path, landing, s.Width) is { } path)
+                    EditStairPath(path, "Zwischenpodest entfernen");
+            };
+            _landingRows[i].AddChild(remove);
+        }
+    }
+
+    private void ShowStairEdit(StairGeometry stair)
+    {
+        _stairEdit.Visible = true;
+        var path = stair.Stair.Path;
+        _stairLanding.Visible = path.Count == 2;
+        var below = 0;
+        for (var i = 0; i < _landingRows.Length; i++)
+        {
+            var landing = i + 1;
+            _landingRows[i].Visible = landing < path.Count - 1;
+            if (!_landingRows[i].Visible) continue;
+            below += stair.FlightTreads[i];
+            var straight = StairLayout.IsStraight(path, landing);
+            _landingLabels[i].Text = (straight ? "Zwischenpodest" : "Podest") + (path.Count > 3 ? $" {landing}" : "") + " nach Stufe";
+            _landingSteps[i].MaxValue = below + stair.FlightTreads[i + 1] - 1;
+            _landingSteps[i].Value = below;
+            _landingRows[i].GetChild<Button>(2).Visible = straight;
+        }
+    }
+
+    /// <summary>Moves landing <paramref name="landing"/> so that it lies after <paramref name="steps"/> treads.</summary>
+    private void OnLandingStepsChanged(int landing, int steps)
+    {
+        if (_updating || _context.Stairs.FirstOrDefault(s => s.Stair.Id == _context.SelectedStairId) is not { } stair) return;
+        var below = stair.FlightTreads.Take(landing).Sum();
+        if (steps == below) return;
+        var depth = _context.Project.Settings.Tread;
+        if (StairLayout.MoveLanding(stair.Stair.Path, landing, (steps - below) * depth) is { } path)
+            EditStairPath(path, "Podest verschieben");
+    }
+
+    private void EditStairPath(IReadOnlyList<Point2> path, string description)
+    {
+        if (_context.SelectedStairId is not { } id) return;
+        if (!_context.Stack.Execute(new EditStairCommand(_context.Project, _context.LevelId, id, path: path, description: description)))
+            Refresh(); // e.g. a flight would get too short
+    }
+
     private void OnStairFloatingToggled(bool on)
     {
         if (_updating) return;
@@ -696,6 +821,7 @@ public partial class PropertiesPanel : PanelContainer
         _zoneBox.Visible = false;
         _openingBox.Visible = false;
         _stairBox.Visible = false;
+        _stairEdit.Visible = false;
         _levelBox.Visible = false;
         _roofBox.Visible = false;
         _furnitureBox.Visible = false;
@@ -715,6 +841,7 @@ public partial class PropertiesPanel : PanelContainer
         _stairFloating.ButtonPressed = _context.NewStairFloating;
         _openingKind.Visible = _openingFormatLabel.Visible = _openingFormat.Visible = false;
         _doorButtons.Visible = false;
+        _doorStyleBox.Visible = false;
         _zoneEdgeLabel.Visible = _zoneEdge.Visible = true;
         _roofExtras.Visible = true;
 
@@ -796,8 +923,15 @@ public partial class PropertiesPanel : PanelContainer
         }
         else if (_context.Stairs.FirstOrDefault(s => s.Stair.Id == _context.SelectedStairId) is { } stair)
         {
-            _title.Text = stair.Stair.Path.Count switch { 2 => "Treppe (gerade)", 3 => "Treppe (L)", _ => "Treppe (U)" };
+            _title.Text = StairLayout.Shape(stair.Stair.Path) switch
+            {
+                StairShape.Straight => stair.Stair.Path.Count > 2 ? "Treppe (gerade, mit Podest)" : "Treppe (gerade)",
+                StairShape.L => "Treppe (L)",
+                StairShape.U => "Treppe (U)",
+                _ => "Treppe (Z)",
+            };
             _stairBox.Visible = true;
+            ShowStairEdit(stair);
             _thicknessBox.Visible = false;
             _stairWidth.Value = stair.Stair.Width;
             _stairFloating.ButtonPressed = stair.Stair.Floating;
@@ -813,8 +947,13 @@ public partial class PropertiesPanel : PanelContainer
         else if (_context.SelectedOpening is { } opening)
         {
             _title.Text = OpeningName(opening.Kind);
-            ShowOpening(opening.Kind, opening.Width, opening.Height, opening.SillHeight);
+            ShowOpening(opening.Kind, opening.Width, opening.Height, opening.SillHeight, opening.Style, opening.Glazed);
             _doorButtons.Visible = opening.Kind == OpeningKind.Door;
+            var sliding = opening.Style is DoorStyle.Sliding or DoorStyle.Pocket;
+            _doorHinge.Text = sliding ? "Parkseite" : "Anschlag";
+            _doorHinge.TooltipText = sliding ? "Tür nach der anderen Seite aufschieben" : "Band (Scharnier) auf die andere Seite";
+            _doorHinge.Disabled = opening.Style == DoorStyle.Double;
+            if (opening.Kind == OpeningKind.Door) _title.Text = DoorName(opening.Style);
             var hostWall = level.GetWall(opening.WallId);
             var range = OpeningPlacement.Range(level, hostWall, opening.Width);
             _info.Text = range is { } r
@@ -874,14 +1013,23 @@ public partial class PropertiesPanel : PanelContainer
         OpeningKind.Door => "Tür", OpeningKind.Window => "Fenster", OpeningKind.Gate => "Garagentor", _ => "Durchgang",
     };
 
-    private void ShowOpening(OpeningKind kind, int width, int height, int sill)
+    private static string DoorName(DoorStyle style) => style switch
     {
+        DoorStyle.Double => "Doppeltür", DoorStyle.Sliding => "Schiebetür", DoorStyle.Pocket => "Schiebetür (in der Wand)",
+        DoorStyle.Swing => "Pendeltür", _ => "Tür",
+    };
+
+    private void ShowOpening(OpeningKind kind, int width, int height, int sill, DoorStyle style = DoorStyle.Single, bool glazed = false)
+    {
+        _doorStyleBox.Visible = kind == OpeningKind.Door;
+        _doorStyle.Select(_doorStyle.GetItemIndex((int)style));
+        _doorGlazed.ButtonPressed = glazed;
         _openingBox.Visible = true;
         var isWindow = kind == OpeningKind.Window;
         _openingKind.Visible = !isWindow;
         if (!isWindow) _openingKind.Select(_openingKind.GetItemIndex((int)kind));
         _openingFormatLabel.Visible = _openingFormat.Visible = kind is OpeningKind.Door or OpeningKind.Gate;
-        if (_openingFormat.Visible) FillOpeningFormats(kind, width, height);
+        if (_openingFormat.Visible) FillOpeningFormats(kind, width, height, style);
         _openingWidth.Value = width;
         _openingHeight.Value = height;
         _openingSillLabel.Visible = _openingSill.Visible = isWindow;
@@ -907,7 +1055,7 @@ public partial class PropertiesPanel : PanelContainer
             case ToolKind.Door:
                 _title.Text = $"Neue {(c.NewDoorKind == OpeningKind.Gate ? "Garagentore" : c.NewDoorKind == OpeningKind.Passage ? "Durchgänge" : "Türen")}";
                 ShowOpening(c.NewDoorKind, c.NewDoorKind == OpeningKind.Gate ? c.NewGateWidth : c.NewDoorWidth,
-                    c.NewDoorKind == OpeningKind.Gate ? c.NewGateHeight : c.NewDoorHeight, 0);
+                    c.NewDoorKind == OpeningKind.Gate ? c.NewGateHeight : c.NewDoorHeight, 0, c.NewDoorStyle, c.NewDoorGlazed);
                 break;
             case ToolKind.Window:
                 _title.Text = "Neue Fenster";
@@ -996,23 +1144,30 @@ public partial class PropertiesPanel : PanelContainer
         return spin;
     }
 
-    private void SetOpening(OpeningKind? kind = null, int? width = null, int? height = null, int? sill = null, bool? flip = null, bool? hingeAtB = null)
+    private void SetOpening(OpeningKind? kind = null, int? width = null, int? height = null, int? sill = null, bool? flip = null,
+        bool? hingeAtB = null, DoorStyle? style = null, bool? glazed = null)
     {
         if (_updating) return;
         if (_context.SelectedOpeningId is not { } id)
         {
+            _context.NewDoorStyle = style ?? _context.NewDoorStyle;
+            _context.NewDoorGlazed = glazed ?? _context.NewDoorGlazed;
             SetNewOpening(_activeTool == ToolKind.Window ? OpeningKind.Window : kind ?? _context.NewDoorKind, width, height, sill);
             Refresh();
             return;
         }
-        var ok = _context.Stack.Execute(new SetOpeningCommand(_context.Project, _context.LevelId, id, kind, width, height, sill, flip, hingeAtB));
+        var ok = _context.Stack.Execute(new SetOpeningCommand(_context.Project, _context.LevelId, id, kind, width, height, sill, flip, hingeAtB, style, glazed));
         if (!ok)
         {
             Refresh(); // e.g. too wide for the wall: show the old values again
             return;
         }
         // The last edited door/window is the template for the next one.
-        if (_context.SelectedOpening is { } o) SetNewOpening(o.Kind, o.Width, o.Height, o.SillHeight);
+        if (_context.SelectedOpening is { } o)
+        {
+            SetNewOpening(o.Kind, o.Width, o.Height, o.SillHeight);
+            if (o.Kind == OpeningKind.Door) (_context.NewDoorStyle, _context.NewDoorGlazed) = (o.Style, o.Glazed);
+        }
     }
 
     private void SetNewOpening(OpeningKind kind, int? width, int? height, int? sill)

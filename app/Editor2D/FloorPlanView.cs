@@ -581,19 +581,8 @@ public partial class FloorPlanView : Control
                 DrawLine(ToScreen(f.At(-h, 0)), ToScreen(f.At(h, 0)), line, Px, true);
                 break;
             case OpeningKind.Door:
-            {
-                var side = o.Flip ? -1 : 1;
-                var hu = o.HingeAtB ? h : -h;
-                var hinge = ToScreen(f.At(hu, side * t));
-                var tip = ToScreen(f.At(hu, side * (t + 2 * h)));
-                var other = ToScreen(f.At(-hu, side * t));
-                DrawLine(hinge, tip, line, 2 * Px, true);
-                var a0 = (tip - hinge).Angle();
-                var a1 = (other - hinge).Angle();
-                var delta = Mathf.Wrap(a1 - a0, -Mathf.Pi, Mathf.Pi);
-                DrawArc(hinge, hinge.DistanceTo(tip), a0, a0 + delta, 24, line with { A = 0.7f }, Px, true);
+                DrawDoor(f, o, line);
                 break;
-            }
             case OpeningKind.Gate:
             {
                 // Garage door: closed panel line on its side, dashed overhead track into the room.
@@ -608,6 +597,78 @@ public partial class FloorPlanView : Control
                 DrawDashedLine(ToScreen(f.At(-h, 0)), ToScreen(f.At(h, 0)), line with { A = 0.6f }, Px, 5 * Px);
                 break;
         }
+    }
+
+    /// <summary>Door leaves by <see cref="DoorStyle"/>: hinged leaves with swing arcs, sliding leaves with their parking place.</summary>
+    private void DrawDoor(OpeningFrame f, Opening o, Color line)
+    {
+        var (h, t) = (f.HalfWidth, f.Thickness / 2);
+        var side = o.Flip ? -1 : 1;
+        var hu = o.HingeAtB ? h : -h;
+        var pale = line with { A = 0.6f };
+        switch (o.Style)
+        {
+            case DoorStyle.Double:
+                SwingLeaf(f, -h, 0, side, line);
+                SwingLeaf(f, h, 0, side, line);
+                break;
+            case DoorStyle.Swing:
+                SwingLeaf(f, hu, -hu, side, line);
+                SwingLeaf(f, hu, -hu, -side, pale, leaf: false);
+                break;
+            case DoorStyle.Sliding:
+            {
+                // Leaf on the wall face, its open position beside the opening dashed, arrow in the sliding direction.
+                var v = side * (t + 30);
+                var park = Math.Sign(hu);
+                DrawLine(ToScreen(f.At(-h - 40, v)), ToScreen(f.At(h + 40, v)), line, 2.5f * Px, true);
+                DrawDashedLine(ToScreen(f.At(park * (h + 40), v)), ToScreen(f.At(park * (3 * h + 40), v)), pale, Px, 5 * Px);
+                SlideArrow(f, side * (t + 140), park, h, line);
+                break;
+            }
+            case DoorStyle.Pocket:
+            {
+                // Leaf in the middle of the wall, running into a pocket in the wall beside the opening.
+                var park = Math.Sign(hu);
+                DrawLine(ToScreen(f.At(-h, 0)), ToScreen(f.At(h, 0)), line, 2.5f * Px, true);
+                DrawDashedLine(ToScreen(f.At(park * h, 0)), ToScreen(f.At(park * 3 * h, 0)), pale, Px, 5 * Px);
+                SlideArrow(f, side * (t + 140), park, h, line);
+                break;
+            }
+            default:
+                SwingLeaf(f, hu, -hu, side, line);
+                break;
+        }
+        if (o.Glazed && o.Style is DoorStyle.Single or DoorStyle.Double or DoorStyle.Swing)
+        {
+            // Glass: a thin double line along the closed leaf position.
+            DrawLine(ToScreen(f.At(-h, -8)), ToScreen(f.At(h, -8)), pale, Px, true);
+            DrawLine(ToScreen(f.At(-h, 8)), ToScreen(f.At(h, 8)), pale, Px, true);
+        }
+    }
+
+    /// <summary>A hinged leaf at <paramref name="hingeU"/> reaching to <paramref name="closedU"/> when shut, drawn open by 90°.</summary>
+    private void SwingLeaf(OpeningFrame f, double hingeU, double closedU, int side, Color line, bool leaf = true)
+    {
+        var t = f.Thickness / 2;
+        var length = Math.Abs(closedU - hingeU);
+        var hinge = ToScreen(f.At(hingeU, side * t));
+        var tip = ToScreen(f.At(hingeU, side * (t + length)));
+        var closed = ToScreen(f.At(closedU, side * t));
+        if (leaf) DrawLine(hinge, tip, line, 2 * Px, true);
+        var a0 = (tip - hinge).Angle();
+        var delta = Mathf.Wrap((closed - hinge).Angle() - a0, -Mathf.Pi, Mathf.Pi);
+        DrawArc(hinge, hinge.DistanceTo(tip), a0, a0 + delta, 24, line with { A = 0.7f }, Px, true);
+    }
+
+    private void SlideArrow(OpeningFrame f, double v, int direction, double h, Color line)
+    {
+        var from = ToScreen(f.At(-direction * h * 0.4, v));
+        var to = ToScreen(f.At(direction * h * 0.4, v));
+        DrawLine(from, to, line, Px, true);
+        var back = (from - to).Normalized() * 7 * Px;
+        DrawLine(to, to + back.Rotated(0.5f), line, Px, true);
+        DrawLine(to, to + back.Rotated(-0.5f), line, Px, true);
     }
 
     public void FillPolygon(IReadOnlyList<PointD> polygon, Color color)

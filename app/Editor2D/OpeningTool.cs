@@ -31,6 +31,8 @@ public sealed class OpeningTool(FloorPlanView view, EditorContext context, Openi
     private int Width => Kind switch { OpeningKind.Window => context.NewWindowWidth, OpeningKind.Gate => context.NewGateWidth, _ => context.NewDoorWidth };
     private int Height => Kind switch { OpeningKind.Window => context.NewWindowHeight, OpeningKind.Gate => context.NewGateHeight, _ => context.NewDoorHeight };
     private int Sill => Kind == OpeningKind.Window ? context.NewWindowSill : 0;
+    private DoorStyle Style => Kind == OpeningKind.Door ? context.NewDoorStyle : DoorStyle.Single;
+    private bool Glazed => Kind == OpeningKind.Door && context.NewDoorGlazed;
 
     public bool HandleInput(InputEvent @event)
     {
@@ -44,7 +46,7 @@ public sealed class OpeningTool(FloorPlanView view, EditorContext context, Openi
                 if (_preview is { Valid: true } p)
                 {
                     var command = new AddOpeningCommand(context.Project, context.LevelId, p.Opening.WallId, Kind, p.Opening.Offset,
-                        Width, Height, Sill, p.Opening.Flip);
+                        Width, Height, Sill, p.Opening.Flip, style: Style, glazed: Glazed);
                     if (context.Stack.Execute(command)) context.Select(null, null, null, null, command.OpeningId);
                     _preview = Compute(view.ToWorld(press.Position));
                 }
@@ -70,7 +72,7 @@ public sealed class OpeningTool(FloorPlanView view, EditorContext context, Openi
         var placed = OpeningPlacement.Place(level, wall.Id, desired, Width);
         var range = OpeningPlacement.Range(level, wall, Width);
         var offset = placed ?? (range is { } r ? Math.Clamp(desired, r.Min, r.Max) : (int)Math.Round(length / 2));
-        var opening = new Opening("", wall.Id, Kind, offset, Width, Height, Sill, flip);
+        var opening = new Opening("", wall.Id, Kind, offset, Width, Height, Sill, flip, Style: Style, Glazed: Glazed);
         return new Preview(opening, placed is not null, range);
     }
 

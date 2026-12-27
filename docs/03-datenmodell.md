@@ -78,7 +78,7 @@ IDs sind kurze Strings (`"w_8f3a"`), stabil über Speichern/Laden.
 
 ## Opening (Tür/Fenster)
 
-`Opening { id, wallId, kind (door|window|passage|gate), offset, width, height, sillHeight, flip, hingeAtB }`
+`Opening { id, wallId, kind (door|window|passage|gate), offset, width, height, sillHeight, flip, hingeAtB, style?, glazed? }`
 - `offset` = Abstand der Öffnungsmitte vom Knoten `a` entlang der Achse.
 - `sillHeight` = Unterkante über Geschossboden (Tür 0, Fenster Standard 900). Standardmaße: Tür 885 × 2010,
   Fenster 1010 × 1260, Garagentor (`gate`, Sektionaltor) 2500 × 2125.
@@ -87,6 +87,10 @@ IDs sind kurze Strings (`"w_8f3a"`), stabil über Speichern/Laden.
   Laibung Richtung `b` (sonst Richtung `a`). `hingeAtB` kam in M5 dazu; fehlt es in einer Datei, gilt `false`
   (rein additive Erweiterung, daher kein neues `formatVersion`). Beim Tor gibt `flip` die Seite an, auf der die
   Torpaneele sitzen (innen).
+- `style` (nur Türen, optional, fehlt = `single`): `single` Drehtür, `double` zweiflügelig (je ein Band an beiden
+  Laibungen, `hingeAtB` ohne Bedeutung), `sliding` Schiebetür vor der Wand (auf der `flip`-Seite), `pocket` Schiebetür
+  in der Wand, `swing` Pendeltür. Bei Schiebetüren ist `hingeAtB` die Seite, zu der die Tür aufgeschoben wird.
+  `glazed` (nur geschrieben, wenn wahr): Türblatt mit Glaseinsatz.
 - Wird eine Wand geteilt, wandert die Öffnung in das Teilstück, in dem ihre Mitte liegt. Werden doppelte Wände
   zusammengelegt, wandert sie auf die bleibende (bei umgekehrter Richtung mit gespiegeltem `offset`/`flip`/`hingeAtB`).
   Mit der Wand wird auch die Öffnung gelöscht; wird die Wand kürzer, wird `offset` auf die Wand geklemmt.
@@ -155,9 +159,13 @@ Daraus zeichnet die App den Grundriss und der `LevelMesher` die 3D-Böden.
 
 `Stair { id, path: [ {x,y} … ], width, floating? }`, gespeichert im **unteren** Geschoss; sie führt immer ins Geschoss direkt
 darüber und überwindet `wallHeight + slabThickness` des unteren Geschosses.
-- `path` = Lauflinie vom Antritt bis zur Austrittskante: 2 Punkte = gerade, 3 = L, 4 = U (oder Z).
-  Knicke nur rechtwinklig; jeder Knick ist ein quadratisches Podest von `width` × `width`, mittig auf dem Knickpunkt.
-  Die Form (gerade/L/U) wird aus der Punktzahl abgeleitet, nicht gespeichert.
+- `path` = Lauflinie vom Antritt bis zur Austrittskante, 2–4 Punkte. Jeder innere Punkt ist ein quadratisches Podest von
+  `width` × `width`, mittig auf dem Punkt: ein rechtwinkliger Knick oder – wenn beide Läufe in dieselbe Richtung gehen –
+  ein Zwischenpodest einer geraden Treppe. Die Form (gerade/L/U/Z) wird aus den Knicken abgeleitet, nicht gespeichert.
+- Bearbeiten (`StairLayout`): spiegeln (Knicke zur anderen Seite, an der Achse des ersten Laufs), umkehren (Antritt ↔
+  Austritt), um 90° drehen, Zwischenpodest einfügen/entfernen (die Treppe wird um die Podesttiefe länger/kürzer, die
+  Stufenzahl bleibt), Podest um ganze Auftritte verschieben (Lauf davor länger, Lauf danach kürzer – Stufenzahl bleibt;
+  an einem Knick wandert der obere Teil der Treppe mit).
 - `floating = true` (nur geschrieben, wenn wahr): freitragende Treppe – nur Trittstufen von 60 mm Dicke, kein
   Unterbau. Darunter bleibt Platz, z. B. für eine zweite Treppe. Im Grundriss ohne Füllung.
 - Stufen (`Geometry/StairLayout`): Ein Lauf der Länge r (Segment minus halbe Podestbreite an jedem Knick) bekommt
