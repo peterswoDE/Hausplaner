@@ -275,6 +275,37 @@ public class LevelMesherTests
     }
 
     [Fact]
+    public void DoorStyles_LeavesWhereTheyBelong()
+    {
+        var plan = new Plan();
+        plan.Wall(0, 0, 6000, 0, 240);
+        var id = plan.Door(plan.Level.Walls[0], 3000)!;
+        var level = plan.Level.Id;
+        Hausplaner.Core.Meshing.MeshData Leaf() => Build(plan).Single(m => m.MaterialKey == MaterialKeys.DoorLeaf);
+
+        // Double, glazed: two leaves with a glass pane each, wall stays intact around the 1.51 m opening.
+        Assert.True(plan.Stack.Execute(new SetOpeningCommand(plan.Project, level, id, width: 1510,
+            style: Hausplaner.Core.Model.DoorStyle.Double, glazed: true)));
+        var meshes = Build(plan);
+        Assert.All(meshes, AssertWellFormed);
+        var glass = meshes.Single(m => m.MaterialKey == MaterialKeys.Glass);
+        Assert.Contains(glass.Positions, p => p.X < 3f);
+        Assert.Contains(glass.Positions, p => p.X > 3f);
+        Assert.DoesNotContain(glass.Positions, p => Math.Abs(p.X - 3f) < 0.05f); // the stiles meet in the middle
+
+        // Sliding: leaf in front of the wall face, wider than the opening.
+        Assert.True(plan.Stack.Execute(new SetOpeningCommand(plan.Project, level, id, style: Hausplaner.Core.Model.DoorStyle.Sliding, glazed: false)));
+        var sliding = Leaf();
+        Assert.All(sliding.Positions, p => Assert.True(p.Z <= -0.12f));
+        Assert.True(sliding.Positions.Max(p => p.X) - sliding.Positions.Min(p => p.X) > 1.51f);
+        Assert.DoesNotContain(Build(plan), m => m.MaterialKey == MaterialKeys.Glass);
+
+        // Pocket and swing door: leaf in the middle of the wall.
+        Assert.True(plan.Stack.Execute(new SetOpeningCommand(plan.Project, level, id, style: Hausplaner.Core.Model.DoorStyle.Pocket)));
+        Assert.All(Leaf().Positions, p => Assert.InRange(p.Z, -0.021f, 0.021f));
+    }
+
+    [Fact]
     public void Gate_HasPanelsOutsideTheWallOnItsSide_AndAFullHoleInTheWall()
     {
         var plan = new Plan();

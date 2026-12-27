@@ -110,6 +110,8 @@ internal sealed class OpeningDto
     public int SillHeight { get; set; }
     public bool Flip { get; set; }
     public bool HingeAtB { get; set; } // optional, added in M5 (missing = false)
+    public DoorStyle? Style { get; set; } // optional, written only when not a single leaf
+    public bool? Glazed { get; set; } // optional, written only when true
 }
 
 internal sealed class PointDto

@@ -133,6 +133,25 @@ public class ProjectSerializerTests
     }
 
     [Fact]
+    public void DoorStyle_RoundTrips_AndIsOnlyWrittenWhenSet()
+    {
+        var plan = new Plan();
+        plan.Wall(0, 0, 6000, 0);
+        var single = plan.Door(plan.Level.Walls[0], 1000)!;
+        var id = plan.Door(plan.Level.Walls[0], 4000)!;
+        Assert.True(plan.Stack.Execute(new SetOpeningCommand(plan.Project, plan.Level.Id, id, width: 1510, style: DoorStyle.Double, glazed: true)));
+
+        var json = ProjectSerializer.Serialize(plan.Project);
+        var loaded = ProjectSerializer.Deserialize(json);
+
+        Assert.Equal(plan.Level.Openings, loaded.Levels[0].Openings);
+        Assert.Equal(DoorStyle.Double, loaded.Levels[0].FindOpening(id)!.Style);
+        Assert.Equal(DoorStyle.Single, loaded.Levels[0].FindOpening(single)!.Style);
+        Assert.Single(System.Text.RegularExpressions.Regex.Matches(json, "\"style\""));
+        Assert.Contains("\"double\"", json);
+    }
+
+    [Fact]
     public void OpeningOnUnknownWall_IsAFormatError()
     {
         var json = ProjectSerializer.Serialize(Project.CreateNew()).Replace("\"openings\": []",

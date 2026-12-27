@@ -9,7 +9,7 @@ namespace Hausplaner.Core.Commands;
 /// </summary>
 public sealed class AddOpeningCommand(
     Project project, string levelId, string wallId, OpeningKind kind, int offset, int width, int height, int sillHeight,
-    bool flip = false, bool hingeAtB = false)
+    bool flip = false, bool hingeAtB = false, DoorStyle style = DoorStyle.Single, bool glazed = false)
     : LevelEditCommand(project, levelId)
 {
     public override string Description => kind switch
@@ -28,7 +28,7 @@ public sealed class AddOpeningCommand(
         if (height <= 0 || sillHeight < 0) return false;
         if (OpeningPlacement.Place(level, wallId, offset, width) is not { } placed) return false;
         OpeningId = level.NewId("o");
-        level.OpeningList.Add(new Opening(OpeningId, wallId, kind, placed, width, height, sillHeight, flip, hingeAtB));
+        level.OpeningList.Add(new Opening(OpeningId, wallId, kind, placed, width, height, sillHeight, flip, hingeAtB, style, glazed));
         return true;
     }
 }
@@ -51,10 +51,10 @@ public sealed class MoveOpeningCommand(Project project, string levelId, string o
     }
 }
 
-/// <summary>Changes kind, size, sill or swing of an opening. A wider opening that no longer fits is rejected.</summary>
+/// <summary>Changes kind, size, sill, swing or door style of an opening. A wider opening that no longer fits is rejected.</summary>
 public sealed class SetOpeningCommand(
     Project project, string levelId, string openingId, OpeningKind? kind = null, int? width = null, int? height = null,
-    int? sillHeight = null, bool? flip = null, bool? hingeAtB = null)
+    int? sillHeight = null, bool? flip = null, bool? hingeAtB = null, DoorStyle? style = null, bool? glazed = null)
     : LevelEditCommand(project, levelId)
 {
     public override string Description => "Öffnung ändern";
@@ -73,6 +73,8 @@ public sealed class SetOpeningCommand(
             SillHeight = sillHeight ?? o.SillHeight,
             Flip = flip ?? o.Flip,
             HingeAtB = hingeAtB ?? o.HingeAtB,
+            Style = style ?? o.Style,
+            Glazed = glazed ?? o.Glazed,
         };
         if (changed.Height <= 0 || changed.SillHeight < 0) return false;
         if (OpeningPlacement.Place(level, o.WallId, o.Offset, changed.Width, o.Id) is not { } placed) return false;
