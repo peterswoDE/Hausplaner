@@ -100,8 +100,13 @@ Write-Host "latest.json geschrieben ($url)"
 if ($Publish) {
     $title = "Hausplaner $version"
     $body = if ($Notes) { $Notes } else { $title }
-    gh release create "v$version" $setup $latest --repo $GitHubRepo --title $title --notes $body
-    if ($LASTEXITCODE -ne 0) { throw "GitHub-Release fehlgeschlagen." }
+    # Notes go through a file: Windows PowerShell splits native arguments at German quotes („ “).
+    $notesFile = Join-Path ([System.IO.Path]::GetTempPath()) "hausplaner-notes-$version.md"
+    [System.IO.File]::WriteAllText($notesFile, $body, (New-Object System.Text.UTF8Encoding $false))
+    gh release create "v$version" $setup $latest --repo $GitHubRepo --title $title --notes-file $notesFile
+    $code = $LASTEXITCODE
+    Remove-Item $notesFile -ErrorAction SilentlyContinue
+    if ($code -ne 0) { throw "GitHub-Release fehlgeschlagen." }
     Write-Host "Veröffentlicht: https://github.com/$GitHubRepo/releases/tag/v$version"
 }
 Write-Host "Fertig: $setup"
