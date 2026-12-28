@@ -136,6 +136,16 @@ public partial class FloorPlanView : Control
             maxX = nodes.Max(n => n.X) + 1000;
             minY = nodes.Min(n => n.Y) - 1000;
             maxY = nodes.Max(n => n.Y) + 1000;
+            if (Context.ShowDimensions)
+                foreach (var chain in Context.Dimensions)
+                {
+                    // The outermost chain plus room for its labels.
+                    var p = chain.At(chain.Ticks[0]) + chain.Outward * 400;
+                    minX = Math.Min(minX, p.X);
+                    maxX = Math.Max(maxX, p.X);
+                    minY = Math.Min(minY, p.Y);
+                    maxY = Math.Max(maxY, p.Y);
+                }
         }
         _scale = Math.Clamp(Math.Min(Size.X / (maxX - minX), Size.Y / (maxY - minY)), MinScale, MaxScale);
         var centre = new PointD((minX + maxX) / 2, (minY + maxY) / 2);
@@ -252,6 +262,7 @@ public partial class FloorPlanView : Control
         DrawRoomLabels();
         if (!PrintMode) DrawWarnings();
         DrawStairLabels();
+        DrawDimensions();
         DrawNorthArrow();
         if (!PrintMode) Tool?.Draw();
     }
@@ -382,6 +393,62 @@ public partial class FloorPlanView : Control
             var areaWidth = Font.GetStringSize(area, HorizontalAlignment.Left, -1, areaSize).X;
             DrawString(Font, p + new Vector2(-nameWidth / 2, -2 * Px), room.DisplayName, HorizontalAlignment.Left, -1, nameSize, LabelText);
             DrawString(Font, p + new Vector2(-areaWidth / 2, Font.GetHeight(areaSize)), area, HorizontalAlignment.Left, -1, areaSize, LabelText with { A = 0.7f });
+            if (Context.ShowDimensions && PlanDimensions.RoomSize(room) is { } size)
+            {
+                var sizeText = $"{DimensionText(size.Width)} × {DimensionText(size.Depth)}";
+                var sizeFont = (int)Math.Round(11 * Px);
+                var sizeWidth = Font.GetStringSize(sizeText, HorizontalAlignment.Left, -1, sizeFont).X;
+                DrawString(Font, p + new Vector2(-sizeWidth / 2, Font.GetHeight(areaSize) + Font.GetHeight(sizeFont)), sizeText,
+                    HorizontalAlignment.Left, -1, sizeFont, LabelText with { A = 0.55f });
+            }
+        }
+    }
+
+    /// <summary>Length for dimension chains and room sizes: metres with two decimals, a third for odd millimetres.</summary>
+    public static string DimensionText(double mm)
+    {
+        var rounded = Math.Round(mm);
+        return (rounded / 1000.0).ToString(rounded % 10 == 0 ? "0.00" : "0.000", Format.German);
+    }
+
+    /// <summary>
+    /// Exterior dimension chains (core: <see cref="PlanDimensions"/>): line, 45° ticks, the length above the line
+    /// (vertical chains read from below). Labels that do not fit their segment are left out.
+    /// </summary>
+    private void DrawDimensions()
+    {
+        if (!Context.ShowDimensions) return;
+        var color = LabelText with { A = 0.8f };
+        var spacingPx = (float)(PlanDimensions.Spacing * _scale);
+        var fontSize = (int)Math.Round(Math.Min(12 * Px, spacingPx * 0.6f));
+        var labels = fontSize >= 7 * Px;
+        foreach (var chain in Context.Dimensions)
+        {
+            var a = ToScreen(chain.At(chain.Ticks[0]));
+            var b = ToScreen(chain.At(chain.Ticks[^1]));
+            var along = (b - a).Normalized();
+            var outward = new Vector2((float)chain.Outward.X, -(float)chain.Outward.Y);
+            DrawLine(a - along * 6 * Px, b + along * 6 * Px, color, Px);
+            var slash = (along - outward).Normalized() * 4.5f * Px;
+            foreach (var t in chain.Ticks)
+            {
+                var p = ToScreen(chain.At(t));
+                DrawLine(p - outward * 6 * Px, p + outward * 3 * Px, color, Px);
+                DrawLine(p - slash, p + slash, color, 1.8f * Px);
+            }
+            if (!labels) continue;
+            for (var i = 0; i + 1 < chain.Ticks.Count; i++)
+            {
+                var text = DimensionText(chain.Ticks[i + 1] - chain.Ticks[i]);
+                var width = Font.GetStringSize(text, HorizontalAlignment.Left, -1, fontSize).X;
+                var p0 = ToScreen(chain.At(chain.Ticks[i]));
+                var p1 = ToScreen(chain.At(chain.Ticks[i + 1]));
+                if (width + 8 * Px > p0.DistanceTo(p1)) continue;
+                var mid = (p0 + p1) / 2;
+                DrawSetTransform(mid, chain.Horizontal ? 0 : -Mathf.Pi / 2);
+                DrawString(Font, new Vector2(-width / 2, -3 * Px), text, HorizontalAlignment.Left, -1, fontSize, color);
+                DrawSetTransform(Vector2.Zero);
+            }
         }
     }
 

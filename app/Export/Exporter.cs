@@ -152,6 +152,13 @@ public partial class Exporter : Node
             // Room for the roof label above the roof edge.
             .Concat(_context.Roofs.Select(r => r.Outline[2] + new PointD(0, 600)))
             .ToList();
+        if (_context.ShowDimensions && points.Count > 0)
+            foreach (var chain in _context.Dimensions)
+            {
+                // The ticks stick out a little, and the outermost chain needs no more room than that.
+                points.Add(chain.At(chain.Ticks[0]) + chain.Outward * 150);
+                points.Add(chain.At(chain.Ticks[^1]) + chain.Outward * 150);
+            }
         if (points.Count == 0) throw new InvalidOperationException("Auf diesem Geschoss gibt es noch keine Wände.");
         const double pad = 100;
         var page = PlanPage.Fit(

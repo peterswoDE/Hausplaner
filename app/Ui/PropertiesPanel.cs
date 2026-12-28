@@ -468,7 +468,7 @@ public partial class PropertiesPanel : PanelContainer
         _levelBox.AddChild(new Label { Text = "Nordrichtung (ganzes Haus)" });
         _northAngle = new SpinBox
         {
-            MinValue = -1, MaxValue = 360, Step = 5, Suffix = "°", Rounded = true,
+            MinValue = -1, MaxValue = 360, Step = 1, CustomArrowStep = 5, Suffix = "°", Rounded = true,
             TooltipText = "Wohin Norden im Grundriss zeigt: 0° = nach oben, positive Werte drehen gegen den Uhrzeigersinn. Bestimmt den Sonnenstand im 3D.",
         };
         _northAngle.ValueChanged += v =>
@@ -1028,9 +1028,20 @@ public partial class PropertiesPanel : PanelContainer
         {
             var rooms = _context.Rooms;
             _title.Text = "Grundriss";
-            _info.Text = $"{level.Name}: {level.Walls.Count} Wände, {rooms.Count} Räume\n"
-                + $"Wohnfläche: {Format.SquareMetres(rooms.Sum(r => r.Area))}\n"
-                + $"Fußboden auf {Format.Metres(level.Elevation)}";
+            var text = new System.Text.StringBuilder();
+            text.Append($"{level.Name}: {level.Walls.Count} Wände, {rooms.Count} Räume\n");
+            text.Append($"Fußboden auf {Format.Metres(level.Elevation)}\n\n");
+            text.Append($"Wohnfläche {level.Name}: {Format.SquareMetres(rooms.Sum(r => r.Area))}\n");
+            foreach (var r in rooms.OrderBy(r => r.DisplayName, StringComparer.CurrentCulture).ThenByDescending(r => r.Area))
+                text.Append($"   {r.DisplayName}: {Format.SquareMetres(r.Area)}\n");
+            if (_context.Project.Levels.Count > 1)
+            {
+                var summary = PlanDimensions.AreaSummary(_context.Project);
+                text.Append($"\nGanzes Haus: {Format.SquareMetres(summary.Sum(s => s.Area))}\n");
+                foreach (var (l, area, _) in summary.Reverse()) text.Append($"   {l.Name}: {Format.SquareMetres(area)}\n");
+            }
+            text.Append("(Netto-Grundfläche bis zur Wand, ohne Abzug für Dachschrägen)");
+            _info.Text = text.ToString();
             _levelBox.Visible = true;
             if (!_levelName.HasFocus()) _levelName.Text = level.Name;
             _levelWallHeight.Value = level.WallHeight;

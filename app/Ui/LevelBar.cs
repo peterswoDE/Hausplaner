@@ -24,6 +24,11 @@ public partial class LevelBar : PanelContainer
     /// <summary>Raised when "Dach ab" is toggled.</summary>
     public event Action<bool>? CutAwayToggled;
 
+    /// <summary>„Maße“ toggled (dimension chains in the floor plan).</summary>
+    public event Action<bool>? DimensionsToggled;
+
+    private Button _dimensions = null!;
+
     /// <summary>„Begehen“ pressed (first-person view).</summary>
     public event Action? WalkRequested;
 
@@ -72,6 +77,13 @@ public partial class LevelBar : PanelContainer
         _hourLabel = new Label { CustomMinimumSize = new Vector2(48, 0) };
         _sunControls.AddChild(_hourLabel);
         row.AddChild(_sunControls);
+        _dimensions = new Button
+        {
+            Text = "Maße", ToggleMode = true, FocusMode = FocusModeEnum.None, ButtonPressed = _context.ShowDimensions,
+            TooltipText = "Grundriss: Maßketten außen (Öffnungen, Versprünge, Gesamtlänge) und Raummaße anzeigen, auch im Export",
+        };
+        _dimensions.Toggled += on => DimensionsToggled?.Invoke(on);
+        row.AddChild(_dimensions);
         _cutAway = new Button
         {
             Text = "Dach ab", ToggleMode = true, FocusMode = FocusModeEnum.None,
@@ -93,6 +105,7 @@ public partial class LevelBar : PanelContainer
     public void SetViewMode(bool is3D)
     {
         _sunControls.Visible = is3D;
+        _dimensions.Visible = !is3D;
         if (is3D) EmitDaylight();
     }
 

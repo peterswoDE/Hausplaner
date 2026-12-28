@@ -20,6 +20,11 @@ public partial class Toolbar : PanelContainer
     public event Action? OpenRequested;
     public event Action? SaveRequested;
     public event Action? UpdateCheckRequested;
+    public event Action? HelpRequested;
+    public event Action<string>? RecentRequested;
+
+    /// <summary>Recently used files, newest first (asked each time the menu opens).</summary>
+    public Func<IReadOnlyList<string>> RecentFiles { get; set; } = () => [];
     public event Action? ViewToggleRequested;
     public event Action<ExportKind>? ExportRequested;
 
@@ -33,8 +38,10 @@ public partial class Toolbar : PanelContainer
         box.AddChild(new Label { Text = "Datei" });
         box.AddChild(Action("Neu", "Strg+N", () => NewRequested?.Invoke()));
         box.AddChild(Action("Öffnen …", "Strg+O", () => OpenRequested?.Invoke()));
+        box.AddChild(RecentMenu());
         box.AddChild(Action("Speichern", "Strg+S (Strg+Umschalt+S: unter neuem Namen)", () => SaveRequested?.Invoke()));
         box.AddChild(ExportMenu());
+        box.AddChild(Action("Tastenkürzel (F1)", "Übersicht aller Tasten und Mausbefehle", () => HelpRequested?.Invoke()));
         box.AddChild(Action("Updates …", $"Nach einer neuen Version suchen (installiert: {Update.Updater.InstalledVersion.ToString(3)})", () => UpdateCheckRequested?.Invoke()));
 
         box.AddChild(new HSeparator());
@@ -63,6 +70,37 @@ public partial class Toolbar : PanelContainer
         box.AddChild(_undo);
         _redo = Action("Wiederholen", "Strg+Y", () => RedoRequested?.Invoke());
         box.AddChild(_redo);
+    }
+
+    private MenuButton RecentMenu()
+    {
+        var menu = new MenuButton
+        {
+            Text = "Zuletzt geöffnet", TooltipText = "Eines der zuletzt geöffneten oder gespeicherten Projekte öffnen",
+            FocusMode = FocusModeEnum.None, Alignment = HorizontalAlignment.Left, Flat = false,
+        };
+        var popup = menu.GetPopup();
+        var paths = new List<string>();
+        popup.AboutToPopup += () =>
+        {
+            popup.Clear();
+            paths = [.. RecentFiles()];
+            if (paths.Count == 0)
+            {
+                popup.AddItem("(noch keine)");
+                popup.SetItemDisabled(0, true);
+            }
+            for (var i = 0; i < paths.Count; i++)
+            {
+                popup.AddItem($"{Path.GetFileNameWithoutExtension(paths[i])}   –   {Path.GetDirectoryName(paths[i])}", i);
+                popup.SetItemTooltip(i, paths[i]);
+            }
+        };
+        popup.IdPressed += id =>
+        {
+            if (id >= 0 && id < paths.Count) RecentRequested?.Invoke(paths[(int)id]);
+        };
+        return menu;
     }
 
     private MenuButton ExportMenu()

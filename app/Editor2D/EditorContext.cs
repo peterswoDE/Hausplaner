@@ -13,6 +13,7 @@ public sealed class EditorContext
     private IReadOnlyList<PointD[]>? _floorHoles;
     private IReadOnlyList<StairGeometry>? _stairs;
     private IReadOnlyList<RoofGeometry>? _roofs;
+    private IReadOnlyList<DimensionChain>? _dimensions;
     private WallFootprint? _belowOutlines;
     private ICommand? _heightCommand;
 
@@ -153,6 +154,12 @@ public sealed class EditorContext
     /// <summary>Cached rooms, recomputed after each model change.</summary>
     public IReadOnlyList<Room> Rooms => _rooms ??= RoomDetection.Detect(Level, Outlines);
 
+    /// <summary>Show exterior dimension chains and room sizes in the floor plan (level bar „Maße“).</summary>
+    public bool ShowDimensions { get; set; } = true;
+
+    /// <summary>Cached exterior dimension chains of the active level.</summary>
+    public IReadOnlyList<DimensionChain> Dimensions => _dimensions ??= PlanDimensions.Compute(Level, Outlines, Rooms);
+
     /// <summary>Cached floor layouts (heights, steps, warnings) per room.</summary>
     public IReadOnlyList<RoomFloor> Floors => _floors ??= FloorLayout.ComputeAll(Rooms, Level, Project.Settings, FloorHoles);
 
@@ -200,6 +207,7 @@ public sealed class EditorContext
         _floorHoles = null;
         _stairs = null;
         _roofs = null;
+        _dimensions = null;
         _belowOutlines = null;
     }
 

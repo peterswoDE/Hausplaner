@@ -4,7 +4,7 @@ namespace Hausplaner.App.Persistence;
 
 /// <summary>
 /// Settings of the app itself (not of a project), stored in %APPDATA%/Hausplaner/einstellungen.json:
-/// the three wall thickness presets of the panel and the update check (docs/07-release.md).
+/// the three wall thickness presets of the panel, the update check (docs/07-release.md), dimensions on/off and recent files.
 /// </summary>
 public sealed class AppSettings
 {
@@ -19,6 +19,28 @@ public sealed class AppSettings
     public string? UpdateUrl { get; set; }
 
     public DateTime? LastUpdateCheck { get; set; }
+
+    /// <summary>Exterior dimension chains and room sizes in the floor plan (and its export).</summary>
+    public bool ShowDimensions { get; set; } = true;
+
+    /// <summary>Recently opened or saved files, newest first.</summary>
+    public List<string> RecentFiles { get; set; } = [];
+
+    public const int MaxRecentFiles = 8;
+
+    /// <summary>Puts a file at the top of <see cref="RecentFiles"/> and saves the settings.</summary>
+    public void AddRecent(string path)
+    {
+        RecentFiles.RemoveAll(p => string.Equals(p, path, StringComparison.OrdinalIgnoreCase));
+        RecentFiles.Insert(0, path);
+        if (RecentFiles.Count > MaxRecentFiles) RecentFiles.RemoveRange(MaxRecentFiles, RecentFiles.Count - MaxRecentFiles);
+        Save();
+    }
+
+    public void RemoveRecent(string path)
+    {
+        if (RecentFiles.RemoveAll(p => string.Equals(p, path, StringComparison.OrdinalIgnoreCase)) > 0) Save();
+    }
 
     /// <summary>Version the user chose to skip; the automatic check stays quiet about it.</summary>
     public string? SkippedVersion { get; set; }

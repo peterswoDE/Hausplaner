@@ -23,6 +23,7 @@ public partial class Main : Control
     private Label _status = null!;
     private readonly Dictionary<ToolKind, ITool> _tools = new();
     private ToolKind _activeTool;
+    private Action _showHelp = () => { };
 
     public override void _Ready()
     {
@@ -36,6 +37,8 @@ public partial class Main : Control
         root.AddThemeConstantOverride("separation", 0);
         AddChild(root);
 
+        var settings = AppSettings.Load();
+        _context.ShowDimensions = settings.ShowDimensions;
         _levelBar = new LevelBar();
         _levelBar.Init(_context);
         root.AddChild(_levelBar);
@@ -56,7 +59,6 @@ public partial class Main : Control
 
         var furnitureTool = new FurnitureTool(_view, _context, library);
         _panel = new PropertiesPanel();
-        var settings = AppSettings.Load();
         _panel.Init(_context, library, furnitureTool, settings);
         columns.AddChild(_panel);
 
@@ -66,7 +68,7 @@ public partial class Main : Control
         root.AddChild(statusBar);
 
         _files = new ProjectFiles();
-        _files.Init(_context);
+        _files.Init(_context, settings);
         AddChild(_files);
 
         var updater = new Update.Updater { Name = "Updater" };
@@ -74,6 +76,12 @@ public partial class Main : Control
         updater.StatusChanged += text => _status.Text = text.Length > 0 ? $"  {text}" : _status.Text;
         AddChild(updater);
         _toolbar.UpdateCheckRequested += updater.CheckNow;
+        _toolbar.RecentFiles = () => settings.RecentFiles;
+        _toolbar.RecentRequested += _files.OpenRecent;
+        var help = new HelpDialog();
+        AddChild(help);
+        _toolbar.HelpRequested += () => help.PopupCentered();
+        _showHelp = () => help.PopupCentered();
 
         _exporter = new Exporter();
         _exporter.Init(_context, _view3D);
@@ -123,6 +131,12 @@ public partial class Main : Control
         };
         _levelBar.CutAwayToggled += on => _view3D.CutAway = on;
         _levelBar.WalkRequested += StartWalk;
+        _levelBar.DimensionsToggled += on =>
+        {
+            _context.ShowDimensions = settings.ShowDimensions = on;
+            settings.Save();
+            _view.QueueRedraw();
+        };
         _levelBar.DaylightChanged += _view3D.SetDaylight;
         _view3D.WalkingChanged += _ => UpdateStatus();
         _view.CursorMoved += UpdateStatus;
@@ -257,6 +271,9 @@ public partial class Main : Control
                 break;
             case Key.G when !key.CtrlPressed && !key.Echo:
                 StartWalk();
+                break;
+            case Key.F1 when !key.Echo:
+                _showHelp();
                 break;
             case Key.Home:
                 if (Is3D) _view3D.FrameAll();

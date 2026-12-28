@@ -74,9 +74,25 @@ Ist ein Werkzeug aktiv und nichts ausgewählt, zeigt das Panel rechts seine Eins
   schaut danach auf die Stelle. Geometrie: `Core.Geometry.WalkSpace`.
 - **F** im 3D: auf Auswahl fokussieren. **Pos1**: alles zeigen.
 
+## Maße und Flächen
+
+- **Maße** (Knopf in der Geschossleiste, nur im Grundriss, Zustand wird gemerkt): automatische Maßketten auf allen
+  vier Seiten des Hauses, von innen nach außen: Öffnungen (Fenster, Türen, Tore in den Außenwänden, die zu dieser
+  Seite zeigen), Versprünge der Fassade, Gesamtlänge. Ketten, die nur die Gesamtlänge wiederholen, entfallen.
+  Architekturstriche (45°), Zahlen in Metern (`3,65`, ungerade Millimeter mit dritter Stelle: `1,678`), senkrechte
+  Ketten von unten lesbar; passt eine Zahl nicht zwischen ihre Striche, fehlt sie. Rechteckige Räume zeigen unter der
+  Fläche ihr lichtes Maß (`4,76 × 3,76`). Alles erscheint auch im PDF/PNG-Export. Geometrie:
+  `Core.Geometry.PlanDimensions`.
+- **Flächen:** Ohne Auswahl im Auswählen-Werkzeug listet das Panel die Wohnfläche des Geschosses mit allen Räumen
+  und, bei mehreren Geschossen, die Summe fürs ganze Haus je Geschoss (Netto-Grundfläche bis zur Wand, ohne Abzug
+  für Dachschrägen).
+
 ## Allgemein
 
 - Strg+Z / Strg+Y: Rückgängig / Wiederholen (unbegrenzt innerhalb der Sitzung).
+- **F1** (oder „Tastenkürzel (F1)“ in der Werkzeugleiste): Übersicht aller Tasten und Mausbefehle.
+- **Zuletzt geöffnet** (Werkzeugleiste unter „Datei“): die letzten 8 geöffneten oder gespeicherten Projekte
+  (gespeichert in `einstellungen.json`); eine nicht mehr vorhandene Datei wird mit Hinweis aus der Liste entfernt.
 - Strg+N neu, Strg+O öffnen, Strg+S speichern, Strg+Umschalt+S unter neuem Namen. Autosave alle 2 Minuten
   (nur bei Änderungen) in `%APPDATA%/Hausplaner/autosave/<Dateiname>.hausplan`. Vor Neu/Öffnen/Beenden mit
   ungespeicherten Änderungen kommt eine Rückfrage. Eine `.hausplan`-Datei als Startargument wird direkt geöffnet.

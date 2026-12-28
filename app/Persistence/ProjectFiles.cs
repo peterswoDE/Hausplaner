@@ -15,6 +15,7 @@ public partial class ProjectFiles : Node
     private const string Filter = "*.hausplan ; Hausplaner-Projekt";
 
     private EditorContext _context = null!;
+    private AppSettings _settings = null!;
     private FileDialog _openDialog = null!;
     private FileDialog _saveDialog = null!;
     private ConfirmationDialog _confirm = null!;
@@ -25,9 +26,10 @@ public partial class ProjectFiles : Node
     public static string AutosaveDirectory =>
         Path.Combine(System.Environment.GetFolderPath(System.Environment.SpecialFolder.ApplicationData), "Hausplaner", "autosave");
 
-    public void Init(EditorContext context)
+    public void Init(EditorContext context, AppSettings settings)
     {
         _context = context;
+        _settings = settings;
         context.ModelChanged += () => _changedSinceAutosave = true;
     }
 
@@ -79,6 +81,18 @@ public partial class ProjectFiles : Node
         _saveDialog.PopupCentered(new Vector2I(900, 600));
     }
 
+    /// <summary>Opens a recently used file (after asking about unsaved changes); a missing one leaves the list.</summary>
+    public void OpenRecent(string path)
+    {
+        if (!File.Exists(path))
+        {
+            _settings.RemoveRecent(path);
+            ShowError($"„{Path.GetFileName(path)}“ gibt es nicht mehr:\n{path}");
+            return;
+        }
+        ConfirmDiscard(() => Load(path));
+    }
+
     /// <summary>Opens a file without asking (used for a path given on the command line).</summary>
     public void Load(string path)
     {
@@ -86,6 +100,7 @@ public partial class ProjectFiles : Node
         {
             _context.LoadProject(ProjectSerializer.LoadFromFile(path), path);
             _changedSinceAutosave = false;
+            _settings.AddRecent(path);
         }
         catch (Exception e) when (e is ProjectFormatException or IOException or UnauthorizedAccessException)
         {
@@ -99,6 +114,7 @@ public partial class ProjectFiles : Node
         {
             ProjectSerializer.SaveToFile(_context.Project, path);
             _context.MarkSaved(path);
+            _settings.AddRecent(path);
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {

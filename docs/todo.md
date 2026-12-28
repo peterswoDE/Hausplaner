@@ -38,4 +38,8 @@ in `05-roadmap.md`.
       Wasserwege zu planen.
 - [x] **Mehr Türarten:** Doppeltür, Schiebetür vor der Wand, Schiebetür in der Wand, Pendeltür, Glaseinsatz.
 - [x] **Treppen bearbeiten:** Spiegeln, Umkehren, Drehen, Zwischenpodest einfügen/entfernen, Podest verschieben.
+- [x] **Maßketten:** automatische Außenbemaßung (Öffnungen, Versprünge, Gesamtmaß) und lichte Raummaße, im Plan
+      und im Export, umschaltbar („Maße“).
+- [x] **Flächenübersicht:** Wohnfläche je Raum, Geschoss und ganzes Haus im Panel.
+- [x] **Zuletzt geöffnet** und **Tastenkürzel-Übersicht (F1)**.
 - [x] **Vorbauten für Leitungen:** Wand einseitig verdicken; Vorwand-Element (Länge, Tiefe, Höhe frei) im Katalog.
