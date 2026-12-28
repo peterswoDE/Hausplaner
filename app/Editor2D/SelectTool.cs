@@ -26,11 +26,16 @@ public sealed class SelectTool(FloorPlanView view, EditorContext context) : IToo
     private int _hoverRoofEdge = -1;
 
     private Drag? _drag;
+    private Frame? _frame;
     private ICommand? _dragCommand;
     private SnapResult? _dragSnap;
 
     public string Hint =>
-        context.SelectedZoneId is not null
+        _frame is { Started: true }
+            ? "Rahmen: alles, was ganz darin liegt, wird ausgewählt · Shift = zur Auswahl hinzufügen"
+            : !context.Group.IsEmpty
+            ? $"{context.Group.Count} Elemente: Ziehen verschiebt alle · Shift+Klick nimmt dazu/heraus · Strg+C kopiert, Strg+V fügt am Mauszeiger ein · Entf löscht"
+            : context.SelectedZoneId is not null
             ? "Bodenzone: Mausrad ändert die Höhe (±1 cm, Shift ±10 cm) · Ziehen verschiebt · Entf löscht"
             : context.SelectedWallId is { } lockedId && context.Level.FindWall(lockedId) is { Locked: true }
             ? "Wand ist fixiert: sie und ihre Endpunkte lassen sich nicht verschieben · „Fixiert“ im Panel lösen"
@@ -42,7 +47,7 @@ public sealed class SelectTool(FloorPlanView view, EditorContext context) : IToo
             ? "Leitung: Ziehen verschiebt sie · Art im Panel · Entf löscht"
             : context.SelectedRoofId is not null
             ? "Dach: an First/Grat ziehen verschiebt · an der Dachkante ziehen ändert die Größe · Entf löscht"
-            : "Auswählen: Klick wählt Knoten, Wand, Bodenzone oder Raum · Ziehen verschiebt · Doppelklick auf Raum benennt · Entf löscht · Alt = feiner Fang";
+            : "Auswählen: Klick wählt Knoten, Wand, Bodenzone oder Raum · Ziehen verschiebt · Rahmen aufziehen oder Shift+Klick wählt mehrere · Doppelklick auf Raum benennt · Entf löscht";
 
     /// <summary>Raised on double click into a room: the UI focuses the room name field.</summary>
     public event Action? RoomNameEditRequested;
@@ -52,13 +57,31 @@ public sealed class SelectTool(FloorPlanView view, EditorContext context) : IToo
         switch (@event)
         {
             case InputEventMouseMotion motion:
-                if (_drag is not null) DragTo(motion.Position);
+                if (_frame is not null)
+                {
+                    _frame.Current = motion.Position;
+                    _frame.Started |= motion.Position.DistanceTo(_frame.Start) >= DragThresholdPx;
+                }
+                else if (_drag is not null) DragTo(motion.Position);
                 else UpdateHover(motion.Position);
                 return true;
 
             case InputEventMouseButton { ButtonIndex: MouseButton.Left, Pressed: true } press:
                 UpdateHover(press.Position);
                 var world = view.ToWorld(press.Position);
+                var hoverId = HoveredElementId;
+                if (press.ShiftPressed && !press.DoubleClick)
+                {
+                    // Shift+click: element in or out of the group; on empty space: a frame that adds.
+                    if (hoverId is not null) context.SelectGroup(context.SelectionAsSet().Toggle(context.Level, hoverId));
+                    else _frame = new Frame(press.Position, context.SelectionAsSet());
+                    return true;
+                }
+                if (!context.Group.IsEmpty && hoverId is not null && InGroup(hoverId))
+                {
+                    _drag = new Drag(press.Position, [], IsWall: true, default) { Group = context.Group };
+                    return true;
+                }
                 var roomPoint = _hoverNodeId is null && _hoverWallId is null && _hoverZoneId is null && _hoverOpeningId is null
                     && _hoverStairId is null && _hoverRoofId is null && _hoverFurnitureId is null && _hoverPipeId is null
                     && RoomDetection.RoomAt(context.Rooms, world) is not null
@@ -87,9 +110,19 @@ public sealed class SelectTool(FloorPlanView view, EditorContext context) : IToo
                     _drag = new Drag(press.Position, [], IsWall: true, default) { Roof = roof, RoofEdge = _hoverRoofEdge };
                 else if (context.SelectedZoneId is { } zoneId)
                     _drag = new Drag(press.Position, [], IsWall: true, default) { ZoneId = zoneId };
+                else if (hoverId is null && _hoverNodeId is null)
+                    _frame = new Frame(press.Position, ElementSet.Empty); // empty space or a room: dragging draws a frame
                 return true;
 
-            case InputEventMouseButton { ButtonIndex: MouseButton.Left, Pressed: false }:
+            case InputEventMouseButton { ButtonIndex: MouseButton.Left, Pressed: false } release:
+                if (_frame is { } frame)
+                {
+                    _frame = null;
+                    if (frame.Started)
+                        context.SelectGroup(frame.Previous.Union(ElementSet.InRectangle(context.Project, context.Level,
+                            view.ToWorld(frame.Start), view.ToWorld(release.Position))));
+                    view.QueueRedraw();
+                }
                 EndDrag();
                 return true;
 
@@ -127,6 +160,14 @@ public sealed class SelectTool(FloorPlanView view, EditorContext context) : IToo
         }
     }
 
+    /// <summary>The element under the cursor that can join a group (not nodes or rooms).</summary>
+    private string? HoveredElementId =>
+        _hoverPipeId ?? _hoverOpeningId ?? (_hoverNodeId is null ? _hoverWallId : null) ?? _hoverFurnitureId ?? _hoverStairId ?? _hoverRoofId ?? _hoverZoneId;
+
+    /// <summary>In the group, or an opening on one of its walls.</summary>
+    private bool InGroup(string id) =>
+        context.Group.Contains(id) || (context.Level.FindOpening(id) is { } o && context.Group.Walls.Contains(o.WallId));
+
     /// <summary>A roof whose edge (resize) or ridge/hip line (move) is near the point.</summary>
     private (string?, int) RoofAt(PointD p)
     {
@@ -149,6 +190,16 @@ public sealed class SelectTool(FloorPlanView view, EditorContext context) : IToo
         var drag = _drag!;
         if (!drag.Started && screen.DistanceTo(drag.PressScreen) < DragThresholdPx) return;
         drag.Started = true;
+
+        if (drag.Group is { } group)
+        {
+            var grid = FloorPlanView.FineMode ? 10 : 100;
+            var d = view.ToWorld(screen) - view.ToWorld(drag.PressScreen);
+            var offset = new Point2((int)(Math.Round(d.X / grid) * grid), (int)(Math.Round(d.Y / grid) * grid));
+            var moveGroup = new MoveElementsCommand(context.Project, context.LevelId, group, offset);
+            _dragCommand = context.Stack.Amend(_dragCommand, moveGroup) ? moveGroup : null;
+            return;
+        }
 
         if (drag.OpeningId is { } openingId)
         {
@@ -291,6 +342,14 @@ public sealed class SelectTool(FloorPlanView view, EditorContext context) : IToo
 
     public void Draw()
     {
+        DrawGroup();
+        if (_frame is { Started: true } frame)
+        {
+            var rect = new Rect2(frame.Start, frame.Current - frame.Start).Abs();
+            view.DrawRect(rect, FloorPlanView.Accent with { A = 0.08f });
+            view.DrawRect(rect, FloorPlanView.Accent, false, 1.5f);
+        }
+
         foreach (var zone in context.Level.FloorZones)
         {
             var selected = zone.Id == context.SelectedZoneId;
@@ -390,6 +449,28 @@ public sealed class SelectTool(FloorPlanView view, EditorContext context) : IToo
         if (_drag is { Started: true, IsWall: false } drag) DrawConnectedLengths(drag.NodeIds[0]);
     }
 
+    /// <summary>Highlights all elements of the multiple selection.</summary>
+    private void DrawGroup()
+    {
+        var group = context.Group;
+        if (group.IsEmpty) return;
+        var level = context.Level;
+        var accent = FloorPlanView.Accent;
+        foreach (var id in group.Walls)
+            if (context.Outlines.Walls.TryGetValue(id, out var poly)) view.FillPolygon(poly, accent with { A = 0.75f });
+        foreach (var o in level.Openings.Where(o => InGroup(o.Id)))
+            view.DrawOpening(OpeningPlacement.Frame(level, o), o, accent, accent with { A = 0.15f });
+        foreach (var z in level.FloorZones.Where(z => group.Zones.Contains(z.Id)))
+            view.OutlinePolygon(z.Polygon.Select(q => q.ToPointD()).ToArray(), accent, 2.5f);
+        foreach (var s in context.Stairs.Where(s => group.Stairs.Contains(s.Stair.Id)))
+            foreach (var path in s.Footprint) view.OutlinePolygon(path, accent, 2.5f);
+        foreach (var r in context.Roofs.Where(r => group.Roofs.Contains(r.Roof.Id))) view.OutlinePolygon(r.Outline, accent, 2.5f);
+        foreach (var f in level.Furniture.Where(f => group.Furniture.Contains(f.Id)))
+            view.OutlinePolygon(FurniturePlacement.Footprint(f), accent, 2.5f);
+        foreach (var p in level.Pipes.Where(p => group.Pipes.Contains(p.Id)))
+            view.DrawPipe(p.Kind, p.Path, accent with { A = 0.45f }, widthFactor: 3);
+    }
+
     private void DrawOpeningClearances(Opening opening)
     {
         var level = context.Level;
@@ -413,10 +494,20 @@ public sealed class SelectTool(FloorPlanView view, EditorContext context) : IToo
 
     public bool Cancel()
     {
+        if (_frame is not null)
+        {
+            _frame = null;
+            return true;
+        }
         if (_drag is { Started: true })
         {
             if (_dragCommand is not null) context.Stack.Undo();
             EndDrag();
+            return true;
+        }
+        if (!context.Group.IsEmpty)
+        {
+            context.ClearSelection();
             return true;
         }
         if (context.SelectedNodeId is not null || context.SelectedWallId is not null || context.SelectedZoneId is not null
@@ -432,6 +523,7 @@ public sealed class SelectTool(FloorPlanView view, EditorContext context) : IToo
     public void Deactivate()
     {
         EndDrag();
+        _frame = null;
         _hoverNodeId = _hoverWallId = _hoverZoneId = _hoverOpeningId = _hoverStairId = _hoverRoofId = _hoverFurnitureId = _hoverPipeId = null;
     }
 
@@ -460,5 +552,15 @@ public sealed class SelectTool(FloorPlanView view, EditorContext context) : IToo
 
         /// <summary>Set when a pipe is dragged.</summary>
         public string? PipeId { get; init; }
+
+        /// <summary>Set when the multiple selection is dragged.</summary>
+        public ElementSet? Group { get; init; }
+    }
+
+    /// <summary>Frame selection in screen coordinates; <see cref="Previous"/> is kept when Shift was held.</summary>
+    private sealed record Frame(Vector2 Start, ElementSet Previous)
+    {
+        public Vector2 Current { get; set; } = Start;
+        public bool Started { get; set; }
     }
 }

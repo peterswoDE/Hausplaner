@@ -59,6 +59,8 @@ public partial class PropertiesPanel : PanelContainer
     private readonly Label[] _landingLabels = new Label[2];
     private readonly SpinBox[] _landingSteps = new SpinBox[2];
     private VBoxContainer _levelBox = null!;
+    private VBoxContainer _groupBox = null!;
+    private OptionButton _groupTargetLevel = null!;
     private SpinBox _northAngle = null!;
     private LineEdit _levelName = null!;
     private SpinBox _levelWallHeight = null!;
@@ -446,6 +448,31 @@ public partial class PropertiesPanel : PanelContainer
             AutowrapMode = TextServer.AutowrapMode.WordSmart, Modulate = new Color(1, 1, 1, 0.6f),
         });
         FillLibrary();
+
+        _groupBox = new VBoxContainer();
+        box.AddChild(_groupBox);
+        Button GroupButton(string text, string tooltip, Action action)
+        {
+            var b = new Button { Text = text, TooltipText = tooltip, FocusMode = FocusModeEnum.None };
+            b.Pressed += action;
+            _groupBox.AddChild(b);
+            return b;
+        }
+        GroupButton("Kopieren (Strg+C)", "Strg+V fügt die Kopie am Mauszeiger ein, auch in einem anderen Geschoss", () => _context.CopySelection());
+        GroupButton("Duplizieren (Strg+D)", "Kopie 1 m nach rechts unten versetzt", () => _context.DuplicateSelection());
+        _groupBox.AddChild(new Label { Text = "In anderes Geschoss kopieren (gleiche Stelle)", AutowrapMode = TextServer.AutowrapMode.WordSmart });
+        var copyRow = new HBoxContainer();
+        _groupTargetLevel = new OptionButton { FocusMode = FocusModeEnum.None, SizeFlagsHorizontal = SizeFlags.ExpandFill };
+        copyRow.AddChild(_groupTargetLevel);
+        var copyToLevel = new Button { Text = "Kopieren", FocusMode = FocusModeEnum.None };
+        copyToLevel.Pressed += () =>
+        {
+            if (_groupTargetLevel.Selected >= 0 && _groupTargetLevel.GetItemMetadata(_groupTargetLevel.Selected).AsString() is { Length: > 0 } id)
+                _context.CopySelectionToLevel(id);
+        };
+        copyRow.AddChild(copyToLevel);
+        _groupBox.AddChild(copyRow);
+        GroupButton("Löschen (Entf)", "Alle ausgewählten Elemente löschen", _context.DeleteSelection);
 
         _levelBox = new VBoxContainer();
         box.AddChild(_levelBox);
@@ -854,6 +881,7 @@ public partial class PropertiesPanel : PanelContainer
         _stairBox.Visible = false;
         _stairEdit.Visible = false;
         _levelBox.Visible = false;
+        _groupBox.Visible = false;
         _roofBox.Visible = false;
         _furnitureBox.Visible = false;
         _pipeBox.Visible = false;
@@ -877,7 +905,13 @@ public partial class PropertiesPanel : PanelContainer
         _zoneEdgeLabel.Visible = _zoneEdge.Visible = true;
         _roofExtras.Visible = true;
 
-        if (_context.SelectedWallId is { } wallId && level.FindWall(wallId) is { } wall)
+        if (!_context.Group.IsEmpty)
+        {
+            ShowGroup(_context.Group);
+            _zoneEdgeLabel.Visible = _zoneEdge.Visible = false;
+            _roofExtras.Visible = false;
+        }
+        else if (_context.SelectedWallId is { } wallId && level.FindWall(wallId) is { } wall)
         {
             var a = level.GetNode(wall.A).Position;
             var b = level.GetNode(wall.B).Position;
@@ -1050,6 +1084,35 @@ public partial class PropertiesPanel : PanelContainer
             _northAngle.Value = _context.Project.Settings.NorthAngle;
         }
         _updating = false;
+    }
+
+    /// <summary>Multiple selection: what is in it, and the group actions.</summary>
+    private void ShowGroup(ElementSet group)
+    {
+        _title.Text = $"{group.Count} Elemente ausgewählt";
+        var parts = new List<string>();
+        void Part(int count, string one, string many)
+        {
+            if (count > 0) parts.Add($"{count} {(count == 1 ? one : many)}");
+        }
+        Part(group.Walls.Count, "Wand", "Wände");
+        Part(group.Openings.Count, "Öffnung", "Öffnungen");
+        Part(group.Zones.Count, "Podest", "Podeste");
+        Part(group.Stairs.Count, "Treppe", "Treppen");
+        Part(group.Roofs.Count, "Dach", "Dächer");
+        Part(group.Furniture.Count, "Möbel", "Möbel");
+        Part(group.Pipes.Count, "Leitung", "Leitungen");
+        _info.Text = string.Join(", ", parts) + "\n\nZiehen verschiebt alle zusammen; angeschlossene Wände außerhalb der Auswahl "
+            + "werden mitgezogen. Shift+Klick nimmt Elemente dazu oder heraus, Esc hebt die Auswahl auf.";
+        _groupBox.Visible = true;
+        _groupTargetLevel.Clear();
+        foreach (var l in _context.Project.Levels.Reverse().Where(l => l.Id != _context.LevelId))
+        {
+            _groupTargetLevel.AddItem(l.Name);
+            _groupTargetLevel.SetItemMetadata(_groupTargetLevel.ItemCount - 1, l.Id);
+        }
+        _groupTargetLevel.Disabled = _groupTargetLevel.ItemCount == 0;
+        if (_groupTargetLevel.ItemCount == 0) _groupTargetLevel.AddItem("(nur ein Geschoss)");
     }
 
     private static string OpeningName(OpeningKind kind) => kind switch

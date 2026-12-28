@@ -222,6 +222,15 @@ schneidet keine Wände.
   die durch das Geschoss geht. Zwei gleiche Punkte direkt hintereinander sind ungültig.
 - Die Geschosse direkt darüber und darunter zeigen die Leitungen blass an, damit man die Route dort fortsetzen kann.
 
+## Gruppen und Zwischenablage (nicht gespeichert)
+
+`ElementSet` (Core.Commands) ist eine Mehrfachauswahl eines Geschosses: Ids von Wänden, Öffnungen, Zonen, Treppen,
+Dächern, Möbeln, Leitungen (Öffnungen auf ausgewählten Wänden gehören dazu). `MoveElementsCommand` verschiebt eine
+Gruppe um ein Delta (Knoten der Wände; Raum-Anker nur für Räume, deren Wände alle dabei sind). `ElementClip` ist eine
+losgelöste Kopie (Wände als Endpunkte + Vorlage, Öffnungen mit Wandindex, Raum-Metadaten);
+`PasteElementsCommand` fügt sie versetzt in ein Geschoss ein, mit neuen Ids, danach normalisiert wie gezeichnete Wände;
+`Pasted` liefert die eingefügten Elemente (nur Wandstücke auf eingefügten Strecken).
+
 ## Dateiformat
 
 Endung `.hausplan`, Inhalt JSON (UTF-8 ohne BOM, eingerückt, Umlaute unmaskiert, damit Git-Diffs lesbar bleiben).

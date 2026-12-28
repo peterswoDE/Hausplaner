@@ -23,7 +23,9 @@ public partial class HelpDialog : AcceptDialog
         ("Bearbeiten", [
             ("Strg+Z / Strg+Y", "Rückgängig / Wiederholen"),
             ("Entf", "Auswahl löschen"),
-            ("Strg+D", "Ausgewähltes Möbel duplizieren"),
+            ("Rahmen / Shift+Klick", "Mehrere auswählen (Rahmen: was ganz darin liegt), Strg+A alles"),
+            ("Strg+C / X / V", "Kopieren / Ausschneiden / am Mauszeiger einfügen (auch im anderen Geschoss)"),
+            ("Strg+D", "Auswahl duplizieren"),
             ("Q / Shift+Q", "Ausgewähltes Möbel um 90° drehen"),
             ("Doppelklick in Raum", "Raumname bearbeiten"),
             ("Esc", "Werkzeug abbrechen, zweimal: Auswählen"),

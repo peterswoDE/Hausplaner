@@ -52,6 +52,12 @@ public sealed class EditorContext
     /// <summary>Changed since the last save/load.</summary>
     public bool IsDirty { get; private set; }
 
+    /// <summary>Multiple selection (two or more elements); empty while a single element or nothing is selected.</summary>
+    public ElementSet Group { get; private set; } = ElementSet.Empty;
+
+    /// <summary>Copied elements (Strg+C), detached from the level they came from.</summary>
+    public ElementClip? Clipboard { get; private set; }
+
     public string? SelectedNodeId { get; private set; }
     public string? SelectedWallId { get; private set; }
 
@@ -223,7 +229,8 @@ public sealed class EditorContext
     {
         if (SelectedNodeId == nodeId && SelectedWallId == wallId && SelectedRoomPoint == roomPoint && SelectedZoneId == zoneId
             && SelectedOpeningId == openingId && SelectedStairId == stairId && SelectedRoofId == roofId
-            && SelectedFurnitureId == furnitureId && SelectedPipeId == pipeId) return;
+            && SelectedFurnitureId == furnitureId && SelectedPipeId == pipeId && Group.IsEmpty) return;
+        Group = ElementSet.Empty;
         SelectedRoofId = roofId;
         SelectedFurnitureId = furnitureId;
         SelectedPipeId = pipeId;
@@ -239,8 +246,109 @@ public sealed class EditorContext
 
     public void ClearSelection() => Select(null, null);
 
+    /// <summary>
+    /// Selects a group. Missing ids are dropped; a single remaining element becomes a normal selection, so the panel
+    /// shows its properties.
+    /// </summary>
+    public void SelectGroup(ElementSet set)
+    {
+        set = set.ExistingIn(Level);
+        if (set.Count <= 1)
+        {
+            Select(null, set.Walls.FirstOrDefault(), zoneId: set.Zones.FirstOrDefault(), openingId: set.Openings.FirstOrDefault(),
+                stairId: set.Stairs.FirstOrDefault(), roofId: set.Roofs.FirstOrDefault(), furnitureId: set.Furniture.FirstOrDefault(),
+                pipeId: set.Pipes.FirstOrDefault());
+            return;
+        }
+        Select(null, null);
+        Group = set;
+        _heightCommand = null;
+        SelectionChanged?.Invoke();
+    }
+
+    /// <summary>The selection as a group (a single element counts too); empty for a node, a room or nothing.</summary>
+    public ElementSet SelectionAsSet()
+    {
+        if (!Group.IsEmpty) return Group;
+        var id = SelectedWallId ?? SelectedOpeningId ?? SelectedZoneId ?? SelectedStairId ?? SelectedRoofId ?? SelectedFurnitureId ?? SelectedPipeId;
+        return id is null ? ElementSet.Empty : ElementSet.Of(Level, id);
+    }
+
+    /// <summary>Strg+C: copies the selection; false if nothing copyable is selected.</summary>
+    public bool CopySelection()
+    {
+        var set = SelectionAsSet();
+        if (set.IsEmpty) return false;
+        var clip = ElementClip.From(Level, set);
+        if (clip.Count == 0) return false; // e.g. only an opening without its wall
+        Clipboard = clip;
+        return true;
+    }
+
+    /// <summary>
+    /// Strg+V: inserts the clipboard into the active level, centred at <paramref name="at"/> (on the 10-cm grid); without a
+    /// position at the original place, on the original level 1 m to the right and down. The pasted elements are selected.
+    /// </summary>
+    public bool Paste(PointD? at)
+    {
+        if (Clipboard is not { } clip) return false;
+        Point2 offset;
+        if (at is { } p)
+        {
+            var centre = clip.Centre;
+            offset = new Point2((int)(Math.Round((p.X - centre.X) / 100) * 100), (int)(Math.Round((p.Y - centre.Y) / 100) * 100));
+        }
+        else offset = clip.SourceLevelId == LevelId ? new Point2(1000, -1000) : default;
+        var command = new PasteElementsCommand(Project, LevelId, clip, offset);
+        if (!Stack.Execute(command)) return false;
+        SelectGroup(command.Pasted);
+        return true;
+    }
+
+    /// <summary>Strg+D: a copy of the selection 1 m to the right and down, without touching the clipboard.</summary>
+    public bool DuplicateSelection()
+    {
+        var set = SelectionAsSet();
+        if (set.IsEmpty) return false;
+        var command = new PasteElementsCommand(Project, LevelId, ElementClip.From(Level, set), new Point2(1000, -1000), "Duplizieren");
+        if (!Stack.Execute(command)) return false;
+        SelectGroup(command.Pasted);
+        return true;
+    }
+
+    /// <summary>„In Geschoss kopieren“: copies the selection to the same place on another level and switches there.</summary>
+    public bool CopySelectionToLevel(string levelId)
+    {
+        var set = SelectionAsSet();
+        if (set.IsEmpty || levelId == LevelId) return false;
+        var clip = ElementClip.From(Level, set);
+        var command = new PasteElementsCommand(Project, levelId, clip, default, "In Geschoss kopieren");
+        if (!Stack.Execute(command)) return false; // Stack.Changed switches to the target level
+        SetLevel(levelId);
+        SelectGroup(command.Pasted);
+        return true;
+    }
+
+    /// <summary>Strg+A: everything on the active level.</summary>
+    public void SelectAll()
+    {
+        var level = Level;
+        SelectGroup(new ElementSet(
+            level.Walls.Select(w => w.Id).ToHashSet(), level.Openings.Select(o => o.Id).ToHashSet(),
+            level.FloorZones.Select(z => z.Id).ToHashSet(), level.Stairs.Select(s => s.Id).ToHashSet(),
+            level.Roofs.Select(r => r.Id).ToHashSet(), level.Furniture.Select(f => f.Id).ToHashSet(),
+            level.Pipes.Select(p => p.Id).ToHashSet()));
+    }
+
     public void DeleteSelection()
     {
+        if (!Group.IsEmpty)
+        {
+            var g = Group;
+            Execute(new DeleteElementsCommand(Project, LevelId, [.. g.Walls], [], [.. g.Zones], [.. g.Openings], [.. g.Stairs],
+                [.. g.Roofs], [.. g.Furniture], [.. g.Pipes]));
+            return;
+        }
         if (SelectedWallId is null && SelectedNodeId is null && SelectedZoneId is null && SelectedOpeningId is null
             && SelectedStairId is null && SelectedRoofId is null && SelectedFurnitureId is null && SelectedPipeId is null) return;
         Execute(new DeleteElementsCommand(Project, LevelId,
@@ -300,6 +408,12 @@ public sealed class EditorContext
         var furniture = SelectedFurniture is not null ? SelectedFurnitureId : null;
         var pipe = SelectedPipe is not null ? SelectedPipeId : null;
         var heightCommand = _heightCommand;
+        if (!Group.IsEmpty)
+        {
+            var group = Group.ExistingIn(Level);
+            if (group.Count != Group.Count) SelectGroup(group);
+            return;
+        }
         Select(node, wall, room, zone, opening, stair, roof, furniture, pipe);
         _heightCommand = heightCommand; // a height change must not end the wheel merge
     }

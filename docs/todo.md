@@ -42,4 +42,6 @@ in `05-roadmap.md`.
       und im Export, umschaltbar („Maße“).
 - [x] **Flächenübersicht:** Wohnfläche je Raum, Geschoss und ganzes Haus im Panel.
 - [x] **Zuletzt geöffnet** und **Tastenkürzel-Übersicht (F1)**.
+- [x] **Mehrfachauswahl:** Rahmen, Shift+Klick, Strg+A; gemeinsam verschieben, löschen; Kopieren/Einfügen
+      (Strg+C/X/V/D), auch in ein anderes Geschoss.
 - [x] **Vorbauten für Leitungen:** Wand einseitig verdicken; Vorwand-Element (Länge, Tiefe, Höhe frei) im Katalog.

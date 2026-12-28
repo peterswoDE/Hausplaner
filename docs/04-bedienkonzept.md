@@ -16,6 +16,7 @@ Tragende Wände sind dunkel, nicht tragende heller; umschaltbar im Panel („Tra
 | Taste | Werkzeug | Verhalten |
 |---|---|---|
 | V | Auswählen | Klick wählt Knoten/Öffnung/Wand/Möbel/Treppe/Dach/Zone/Raum (in dieser Reihenfolge); Ziehen verschiebt (Zonen im Raster; Wände nur parallel, quer zu sich selbst – Shift = frei; „Fixiert“ im Panel sperrt eine Wand samt Endpunkten, Schloss-Symbol im Plan; „Winkel zur Nachbarwand“ im Panel dreht die Wand um den Knoten an der Nachbarwand, ohne Nachbarwand gilt die Richtung, 0° = nach rechts); Entf löscht; Doppelklick in einen Raum (auch auf einer Zone) → Name bearbeiten |
+| V (mehrere) | Mehrfachauswahl | Rahmen auf freier Fläche (oder in einem Raum) aufziehen wählt alles, was ganz darin liegt (Wände mit ihren Öffnungen, Podeste, Treppen, Dächer, Möbel, Leitungen); Shift+Klick nimmt ein Element dazu oder heraus, Shift+Rahmen ergänzt. Ziehen an einem ausgewählten Element verschiebt alle (10-cm-Raster, Alt 1 cm; Wände außerhalb der Auswahl, die an verschobenen Wänden hängen, werden mitgezogen; fixierte Wände blockieren). Strg+A wählt alles im Geschoss, Entf löscht, Esc hebt auf. Panel: Kopieren, Duplizieren, „In anderes Geschoss kopieren“ (gleiche Stelle, z. B. Bad über Bad), Löschen |
 | W | Wand | Klick-Klick-Klick zeichnet eine Wandkette; Doppelklick oder Esc beendet; Klick auf Startpunkt schließt |
 | R | Raum | Rechteck aufziehen (oder zwei Ecken klicken) → vier Wände; schließt an bestehende Wände an |
 | D | Tür | Klick auf Wand setzt Tür, Durchgang oder Garagentor (Art und Format im Panel, Standard 885 × 2010 mm; Tor 2500 × 2125 mm, Paneele auf der Seite des Mauszeigers); Vorschau unter dem Mauszeiger, rastet in der Wandmitte ein, Abstände zu den Wänden stehen dran; rot = passt nicht. Aufschlag zur Seite des Mauszeigers; Aufschlag/Anschlag im Panel umschaltbar, dort auch Tür ↔ Durchgang, Türart (Drehtür, Doppeltür, Schiebetür vor/in der Wand, Pendeltür; bei Schiebetüren heißt „Anschlag“ „Parkseite“) und „Mit Glaseinsatz“ |
@@ -90,6 +91,11 @@ Ist ein Werkzeug aktiv und nichts ausgewählt, zeigt das Panel rechts seine Eins
 ## Allgemein
 
 - Strg+Z / Strg+Y: Rückgängig / Wiederholen (unbegrenzt innerhalb der Sitzung).
+- **Kopieren:** Strg+C kopiert die Auswahl (ein Element oder mehrere; Öffnungen nur mit ihrer Wand, Raumnamen mit
+  Räumen, deren Wände alle kopiert sind), Strg+X schneidet aus, Strg+V fügt mit der Mitte am Mauszeiger ein (auch in
+  einem anderen Geschoss oder nachdem das Original geändert wurde), Strg+D dupliziert 1 m nach rechts unten (beim
+  einzelnen Möbel 20 cm). Das Eingefügte ist danach ausgewählt und kann gleich gezogen werden. Eingefügte Wände
+  verbinden sich mit bestehenden wie gezeichnete.
 - **F1** (oder „Tastenkürzel (F1)“ in der Werkzeugleiste): Übersicht aller Tasten und Mausbefehle.
 - **Zuletzt geöffnet** (Werkzeugleiste unter „Datei“): die letzten 8 geöffneten oder gespeicherten Projekte
   (gespeichert in `einstellungen.json`); eine nicht mehr vorhandene Datei wird mit Hinweis aus der Liste entfernt.

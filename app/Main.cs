@@ -260,6 +260,23 @@ public partial class Main : Control
             case Key.S when key.CtrlPressed && key.ShiftPressed:
                 _files.SaveAs();
                 break;
+            case Key.C when key.CtrlPressed && !Is3D:
+                if (_context.CopySelection()) _status.Text = $"  Kopiert: {_context.Clipboard!.Count} Elemente · Strg+V fügt am Mauszeiger ein";
+                break;
+            case Key.X when key.CtrlPressed && !Is3D:
+                if (_context.CopySelection()) _context.DeleteSelection();
+                break;
+            case Key.V when key.CtrlPressed && !Is3D:
+                if (_activeTool != ToolKind.Select) SetTool(ToolKind.Select);
+                _context.Paste(_view.CursorWorld);
+                break;
+            case Key.D when key.CtrlPressed && !Is3D:
+                _context.DuplicateSelection();
+                break;
+            case Key.A when key.CtrlPressed && !Is3D:
+                if (_activeTool != ToolKind.Select) SetTool(ToolKind.Select);
+                _context.SelectAll();
+                break;
             case Key.S when key.CtrlPressed:
                 _files.Save();
                 break;

@@ -65,4 +65,5 @@ Jeder Meilenstein endet mit etwas, das man anfassen kann. Abnahmekriterien müss
 - [x] Begehen in Ich-Perspektive (G, W/A/S/D, Kollision mit Wänden, Treppen steigen)
 - [x] Materialien/Texturen (Bodenbeläge, Wandoberflächen, erzeugte Texturen), Tageszeit-Licht (Monat, Uhrzeit, Nordrichtung)
 - [x] Maßketten im Grundriss und Export, Flächenübersicht, zuletzt geöffnete Dateien, F1-Hilfe
+- [x] Mehrfachauswahl, gemeinsames Verschieben, Kopieren/Einfügen auch zwischen Geschossen
 - [x] Installer (Inno Setup), Auto-Update (`docs/07-release.md`; erstes Release v0.9.0 auf GitHub veröffentlicht)
