@@ -39,6 +39,7 @@ public abstract class LevelEditCommand : ICommand
             return false;
         }
         WallGraph.Normalize(level);
+        AfterNormalize(level);
         var after = level.Capture();
         if (after.SameAs(before))
         {
@@ -55,6 +56,9 @@ public abstract class LevelEditCommand : ICommand
         if (_before is null) throw new InvalidOperationException("Command was not executed.");
         _project.GetLevel(LevelId!).Restore(_before);
     }
+
+    /// <summary>Called once after the first <see cref="Do"/> normalized the graph (e.g. to collect new ids).</summary>
+    private protected virtual void AfterNormalize(Level level) { }
 
     /// <summary>Applies the raw edit. Return false to abort without changes.</summary>
     protected abstract bool Apply(Level level);
